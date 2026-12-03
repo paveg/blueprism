@@ -109,6 +109,10 @@ pnpm lint
 pnpm build
 ```
 
+## Acknowledgements
+
+blueprism is inspired by [SitePrism](https://github.com/site-prism/site_prism), the page-object DSL for Capybara in Ruby. Its `element`, `section` and `sections` ideas are carried over here as plain functions that return Playwright `Locator`s. blueprism shares no code with SitePrism.
+
 ## License
 
 MIT
