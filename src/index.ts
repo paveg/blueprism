@@ -1,16 +1,34 @@
 import type { Locator, Page } from "playwright-core";
 
 /**
- * How to find something, relative to its parent's Locator.
+ * Where a finder searches: the parent section's Locator, or the Page for top-level elements.
+ * Top-level elements are built from the Page (not a `:root` Locator) so they also work as
+ * `filter({ has })` arguments.
+ */
+export type Scope = Pick<
+	Locator,
+	| "locator"
+	| "getByRole"
+	| "getByText"
+	| "getByLabel"
+	| "getByPlaceholder"
+	| "getByAltText"
+	| "getByTitle"
+	| "getByTestId"
+	| "frameLocator"
+>;
+
+/**
+ * How to find something, relative to its parent.
  * - string: passed to `root.locator(...)` (CSS, text=, xpath=, etc.)
  * - function: any Playwright query, e.g. `(r) => r.getByRole("button", { name: "Save" })`
  */
-export type Finder = string | ((root: Locator) => Locator);
+export type Finder = string | ((root: Scope) => Locator);
 
 /** An element that takes arguments, e.g. "the row named X". Build it with `param()`. */
 export type ParamDef<A extends unknown[]> = {
 	readonly kind: "param";
-	readonly find: (root: Locator, ...args: A) => Locator;
+	readonly find: (root: Scope, ...args: A) => Locator;
 };
 
 export type SectionDef<S extends Schema> = {
@@ -35,8 +53,8 @@ export type Entry =
 
 export type Schema = { readonly [key: string]: Entry };
 
-/** Members of a page object besides its elements. */
-type PageMember = "load" | "isCurrent";
+/** Members of a page object besides its elements; `then` would make it a thenable. */
+type PageMember = "load" | "isCurrent" | "then";
 
 /** Keys a schema may not use: they would shadow Locator or page-object members. */
 export type ReservedKey = keyof Locator | PageMember;
@@ -102,11 +120,16 @@ export type PageObject<S extends Schema> = Section<S> & {
 	readonly isCurrent: () => boolean;
 };
 
+type ExpectableKey<S extends Schema> = {
+	[K in keyof S]: S[K] extends ParamDef<infer _> ? never : K;
+}[keyof S] &
+	string;
+
 export type PageOptions<S extends Schema> = {
 	/** Prefix for element descriptions in errors and traces. Defaults to the URL template. */
 	readonly name?: string;
-	/** Elements `load()` waits for before returning. */
-	readonly expected?: readonly (keyof S & string)[];
+	/** Elements `load()` waits for before returning. `param` elements need arguments, so not those. */
+	readonly expected?: readonly ExpectableKey<S>[];
 };
 
 export type PageDef<S extends Schema> = {
@@ -121,7 +144,7 @@ export type PageDef<S extends Schema> = {
 export const schema = <const S extends Schema>(s: S): S => s;
 
 export const param = <A extends unknown[]>(
-	find: (root: Locator, ...args: A) => Locator,
+	find: (root: Scope, ...args: A) => Locator,
 ): ParamDef<A> => ({ kind: "param", find });
 
 export const section = <const S extends Schema>(scope: Finder, s: Checked<S>): SectionDef<S> => ({
@@ -136,19 +159,28 @@ export const sections = <const S extends Schema>(scope: Finder, s: Checked<S>): 
 	schema: s,
 });
 
-const find = (root: Locator, finder: Finder): Locator =>
+const find = (root: Scope, finder: Finder): Locator =>
 	typeof finder === "string" ? root.locator(finder) : finder(root);
 
-const resolve = (root: Locator, entry: Entry, path: string): unknown => {
+const label = (arg: unknown): string => {
+	if (typeof arg === "string") return JSON.stringify(arg);
+	if (typeof arg === "bigint") return `${arg}n`;
+	if (arg instanceof RegExp || typeof arg !== "object" || arg === null) return String(arg);
+	try {
+		return JSON.stringify(arg);
+	} catch {
+		return String(arg);
+	}
+};
+
+const resolve = (root: Scope, entry: Entry, path: string): unknown => {
 	if (typeof entry === "string" || typeof entry === "function") {
 		return find(root, entry).describe(path);
 	}
 	switch (entry.kind) {
 		case "param":
 			return (...args: unknown[]) =>
-				entry
-					.find(root, ...args)
-					.describe(`${path}(${args.map((a) => JSON.stringify(a)).join(", ")})`);
+				entry.find(root, ...args).describe(`${path}(${args.map(label).join(", ")})`);
 		case "section":
 			return attach(find(root, entry.scope).describe(path), entry.schema, path);
 		case "sections":
@@ -156,18 +188,22 @@ const resolve = (root: Locator, entry: Entry, path: string): unknown => {
 	}
 };
 
-/** Wrap a Locator so schema keys resolve to child elements; everything else is the Locator. */
+/**
+ * Wrap a Locator so schema keys resolve to child elements (searched in `scope`, which defaults
+ * to the Locator itself); everything else is the Locator.
+ */
 const attach = (
 	target: Locator,
 	s: Schema,
 	path: string,
 	extra: Record<string, unknown> = {},
+	scope: Scope = target,
 ): unknown =>
 	new Proxy(target, {
 		get: (t, key) => {
 			if (typeof key === "string") {
 				if (Object.hasOwn(extra, key)) return extra[key];
-				if (Object.hasOwn(s, key)) return resolve(t, s[key] as Entry, `${path}.${key}`);
+				if (Object.hasOwn(s, key)) return resolve(scope, s[key] as Entry, `${path}.${key}`);
 			}
 			const value: unknown = Reflect.get(t, key, t);
 			return typeof value === "function" ? value.bind(t) : value;
@@ -186,29 +222,68 @@ const collection = (all: Locator, s: Schema, path: string): unknown => {
 	});
 };
 
-const PARAM = /:([A-Za-z_]\w*)/g;
+/** `:name` right after a `/` is a URL param; other colons (`/wiki/Special:Search`) are literal. */
+const PARAM = /(?<=\/):([A-Za-z_]\w*)/g;
 
 const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-const urlPattern = (url: string): RegExp =>
-	new RegExp(
-		`^(?:[a-z][a-z0-9+.-]*://[^/]+)?${escapeRegExp(url.split("?")[0] ?? "").replace(PARAM, "[^/?#]+")}(?:[?#].*)?$`,
-		"i",
+/** Split a URL template at its fragment: [before `#`, `#...` or ""]. */
+const splitHash = (url: string): [string, string] => {
+	const i = url.indexOf("#");
+	return i === -1 ? [url, ""] : [url.slice(0, i), url.slice(i)];
+};
+
+const ORIGIN = "[a-z][a-z0-9+.-]*://[^/?#]+";
+
+/**
+ * Matches full URLs of the page: the template's path (each param matches one segment, and a
+ * trailing slash is optional), the template's own query parameters first (others may follow),
+ * and any fragment. A template without a leading `/` is relative to the base path `baseURL` adds.
+ */
+const urlPattern = (url: string): RegExp => {
+	const [beforeHash] = splitHash(url);
+	const q = beforeHash.indexOf("?");
+	const rawPath = (q === -1 ? beforeHash : beforeHash.slice(0, q)).replace(/^\.\//, "");
+	const query = q === -1 ? "" : beforeHash.slice(q + 1);
+	const path = escapeRegExp(rawPath.replace(/\/$/, "")).replace(
+		/(?<=\/):([A-Za-z_]\w*)/g,
+		"[^/?#]+",
 	);
+	const origin = new RegExp(`^${ORIGIN}`, "i").test(rawPath)
+		? ""
+		: rawPath.startsWith("/")
+			? `(?:${ORIGIN})?`
+			: `(?:${ORIGIN})?(?:/[^?#]*)?/`;
+	const rest = query ? `/?\\?${escapeRegExp(query)}(?:&[^#]*)?(?:#.*)?` : "/?(?:[?#].*)?";
+	return new RegExp(`^${origin}${path}${rest}$`);
+};
 
 const buildUrl = (
 	url: string,
 	params: Record<string, string | number> = {},
 	query: Record<string, string | number> = {},
 ): string => {
-	const path = url.replace(PARAM, (_, name: string) => {
-		if (!(name in params)) throw new Error(`Missing URL param "${name}" for ${url}`);
+	const [beforeHash, hash] = splitHash(url);
+	const path = beforeHash.replace(PARAM, (_, name: string) => {
+		if (!Object.hasOwn(params, name)) throw new Error(`Missing URL param "${name}" for ${url}`);
 		return encodeURIComponent(String(params[name]));
 	});
 	const qs = new URLSearchParams(
 		Object.entries(query).map(([k, v]) => [k, String(v)] as [string, string]),
 	).toString();
-	return qs ? `${path}${path.includes("?") ? "&" : "?"}${qs}` : path;
+	return `${qs ? `${path}${path.includes("?") ? "&" : "?"}${qs}` : path}${hash}`;
+};
+
+/** Reject schema keys that shadow members of the Locator they will live on (runtime twin of Checked). */
+const assertNoReserved = (s: Schema, probe: Locator, path: string): void => {
+	for (const [key, entry] of Object.entries(s)) {
+		if (key === "load" || key === "isCurrent" || key === "then" || key in probe) {
+			throw new Error(`${path}.${key}: schema key shadows a Locator or page-object member`);
+		}
+		if (typeof entry === "object" && entry.kind !== "param") {
+			assertNoReserved(entry.schema, probe, `${path}.${key}`);
+		}
+	}
 };
 
 /**
@@ -225,25 +300,32 @@ export const definePage = <const S extends Schema>(
 	const pattern = urlPattern(url);
 	const name = options.name ?? url;
 	const def = (pwPage: Page): PageObject<S> => {
-		const po = attach(pwPage.locator(":root").describe(name), s, name, {
-			load: async (
-				params?: Record<string, string | number>,
-				loadOptions: LoadOptions = {},
-			): Promise<PageObject<S>> => {
-				await pwPage.goto(buildUrl(url, params, loadOptions.query));
-				for (const key of options.expected ?? []) {
-					// first(): a collection matches many elements, and waitFor is strict
-					await (po[key] as Locator)
-						.first()
-						.waitFor({ timeout: loadOptions.timeout })
-						.catch((cause: unknown) => {
+		const root = pwPage.locator(":root");
+		assertNoReserved(s, root, name);
+		const po = attach(
+			root.describe(name),
+			s,
+			name,
+			{
+				load: async (
+					params?: Record<string, string | number>,
+					loadOptions: LoadOptions = {},
+				): Promise<PageObject<S>> => {
+					await pwPage.goto(buildUrl(url, params, loadOptions.query));
+					for (const key of options.expected ?? []) {
+						try {
+							// first(): a collection matches many elements, and waitFor is strict
+							await (po[key] as Locator).first().waitFor({ timeout: loadOptions.timeout });
+						} catch (cause) {
 							throw new Error(`${name}.${key} did not become visible after load`, { cause });
-						});
-				}
-				return po;
+						}
+					}
+					return po;
+				},
+				isCurrent: () => pattern.test(pwPage.url()),
 			},
-			isCurrent: () => pattern.test(pwPage.url()),
-		}) as PageObject<S>;
+			pwPage,
+		) as PageObject<S>;
 		return po;
 	};
 	return Object.assign(def, { url, schema: s as S, pattern });

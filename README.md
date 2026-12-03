@@ -91,9 +91,9 @@ The whole surface beyond Playwright itself:
 | `param((root, ...args) => Locator)`             | a function element: `p.productNamed("Mug")`                                                                                                                      |
 | `schema(obj)`                                   | the object, typed for reuse                                                                                                                                      |
 
-A finder is either a string (passed to `root.locator`) or a function `(root: Locator) => Locator`.
+A finder is either a string (passed to `root.locator`) or a function `(root) => Locator`. For top-level elements `root` is the Page, so they also work as `filter({ has })` arguments; inside a section it is the section's Locator.
 
-Type errors catch typos in element names, wrong `param` arguments, wrong `expected` keys, and schema keys that would shadow a `Locator` method (`filter`, `count`, `first`, ...) or a page-object member (`load`, `isCurrent`). See `tests/types.check.ts`.
+Type errors catch typos in element names, wrong `param` arguments, wrong `expected` keys, and schema keys that would shadow a `Locator` method (`filter`, `count`, `first`, ...) or a page-object member (`load`, `isCurrent`). See `tests/types.check.ts`. Schemas typed loosely (for example as `Record<string, string>`) are checked again when the page object is created.
 
 Requires Playwright 1.53 or later (for `Locator.describe`).
 

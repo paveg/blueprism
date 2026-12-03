@@ -1,7 +1,7 @@
 // Type-level checks: `pnpm typecheck` must pass, and each @ts-expect-error must be needed.
 import type { Locator, Page } from "playwright-core";
 import { ProductPage, ProductsPage } from "../examples/pages.js";
-import { definePage, section, sections } from "../src/index.js";
+import { definePage, param, section, sections } from "../src/index.js";
 
 declare const pwPage: Page;
 const p = ProductsPage(pwPage);
@@ -44,3 +44,7 @@ definePage("/x", { s: section(".s", { count: ".c" }) });
 definePage("/x", { s: sections(".s", { first: ".c" }) });
 // @ts-expect-error expected must name schema keys
 definePage("/x", { a: ".a" }, { expected: ["b"] });
+// @ts-expect-error `then` would make page objects thenable
+definePage("/x", { then: ".t" });
+// @ts-expect-error param elements cannot be expected (they need arguments)
+definePage("/x", { a: param((r, n: string) => r.getByText(n)) }, { expected: ["a"] });

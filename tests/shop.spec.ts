@@ -1,7 +1,7 @@
 import { test as base, expect } from "@playwright/test";
 import { ProductPage, ProductsPage } from "../examples/pages.js";
 import { startFixtureServer } from "../fixtures/server.js";
-import { definePage, sections } from "../src/index.js";
+import { definePage, param, sections } from "../src/index.js";
 
 const test = base.extend<object, { baseURLFixture: string }>({
 	baseURLFixture: [
@@ -122,4 +122,68 @@ test("collections nest inside collections", async ({ page }) => {
 	const p = await Inline(page).load();
 	await expect(p.cards.first().tagItems).toHaveCount(2);
 	await expect(p.cards.first().tagItems.last()).toHaveText("gift");
+});
+
+test("top-level elements work as has / hasNot filters", async ({ page }) => {
+	const P = definePage("/products", {
+		cards: sections("article.product", {}),
+		soldOut: ".sold-out",
+	});
+	const p = await P(page).load();
+	await expect(p.cards.filter({ has: p.soldOut })).toHaveCount(1);
+	await expect(p.cards.filter({ hasNot: p.soldOut })).toHaveCount(2);
+	const products = await ProductsPage(page).load();
+	await expect(page.locator("body").filter({ has: products.header })).toHaveCount(1);
+});
+
+test("pattern is case-sensitive, keeps the template query and handles relative templates", async ({
+	page,
+}) => {
+	expect(ProductsPage.pattern.test("http://h/PRODUCTS")).toBe(false);
+	const Items = definePage("/products?tab=items", {});
+	const Users = definePage("/products?tab=users", {});
+	await Items(page).load();
+	expect(Items(page).isCurrent()).toBe(true);
+	expect(Users(page).isCurrent()).toBe(false);
+	const Relative = definePage("products", {});
+	await Relative(page).load();
+	expect(Relative(page).isCurrent()).toBe(true);
+});
+
+test("query goes before the fragment", async ({ page }) => {
+	const List = definePage("/products#list", { resultCount: ".result-count" });
+	const p = await List(page).load({}, { query: { q: "brass" } });
+	expect(page.url()).toMatch(/\/products\?q=brass#list$/);
+	await expect(p.resultCount).toHaveText("1 items");
+	expect(List(page).isCurrent()).toBe(true);
+});
+
+test("param descriptions show non-JSON arguments", async ({ page }) => {
+	const D = definePage("/x", { byName: param((r, n?: string | RegExp) => r.getByText(n ?? "")) });
+	const d = D(page);
+	expect(String(d.byName(/Mug/))).toContain("/x.byName(/Mug/)");
+	expect(String(d.byName(undefined))).toContain("/x.byName(undefined)");
+});
+
+test("URL params are own properties only", async ({ page }) => {
+	await expect(definePage("/a/:constructor", {})(page).load({})).rejects.toThrow(
+		'Missing URL param "constructor"',
+	);
+});
+
+test("widened schemas with reserved keys fail at runtime", async ({ page }) => {
+	const wide: Record<string, string> = { count: ".result-count" };
+	expect(() => definePage("/products", wide)(page)).toThrow(
+		"/products.count: schema key shadows a Locator or page-object member",
+	);
+});
+
+test("literal colons and trailing slashes in URLs", async ({ page }) => {
+	const Wiki = definePage("/wiki/Special:Search", {});
+	expect(() => Wiki.pattern).not.toThrow();
+	expect(Wiki.pattern.test("http://h/wiki/Special:Search")).toBe(true);
+	expect(ProductsPage.pattern.test("http://h/products/")).toBe(true);
+	expect(ProductPage.pattern.test("http://h/products/1/")).toBe(true);
+	expect(ProductPage.pattern.test("http://h/products/")).toBe(false);
+	await expect(Wiki(page).load()).resolves.toBeDefined();
 });
