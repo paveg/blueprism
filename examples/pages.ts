@@ -1,5 +1,5 @@
 // Page definitions: the whole structure of the site in one readable place.
-import { page, schema, section, sections } from "../src/index.js";
+import { definePage, param, schema, section, sections } from "../src/index.js";
 
 // Reusable section schema (SitePrism's `section` class).
 export const ProductCard = schema({
@@ -17,19 +17,31 @@ export const Header = schema({
 	cartCount: (r) => r.getByLabel("Cart items"),
 });
 
-export const ProductsPage = page("/products", {
-	header: section(".site-header", Header),
-	heading: (r) => r.getByRole("heading", { level: 1 }),
-	resultCount: ".result-count",
-	products: sections("article.product", ProductCard),
-});
+export const ProductsPage = definePage(
+	"/products",
+	{
+		header: section(".site-header", Header),
+		heading: (r) => r.getByRole("heading", { level: 1 }),
+		resultCount: ".result-count",
+		products: sections("article.product", ProductCard),
+		// An element that takes arguments
+		productNamed: param((r, name: string) =>
+			r.locator("article.product").filter({ hasText: name }),
+		),
+	},
+	{ name: "ProductsPage", expected: ["heading", "products"] },
+);
 
-export const ProductPage = page("/products/:id", {
-	header: section(".site-header", Header),
-	breadcrumb: section((r) => r.getByRole("navigation", { name: "Breadcrumb" }), {
-		products: (r) => r.getByRole("link", { name: "Products" }),
-		current: "span",
-	}),
-	product: section("article.product", ProductCard),
-	stock: ".specs dd",
-});
+export const ProductPage = definePage(
+	"/products/:id",
+	{
+		header: section(".site-header", Header),
+		breadcrumb: section((r) => r.getByRole("navigation", { name: "Breadcrumb" }), {
+			products: (r) => r.getByRole("link", { name: "Products" }),
+			current: "span",
+		}),
+		product: section("article.product", ProductCard),
+		stock: ".specs dd",
+	},
+	{ name: "ProductPage" },
+);

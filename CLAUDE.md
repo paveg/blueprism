@@ -4,9 +4,12 @@ Thin SitePrism-style page-object DSL for Playwright. Core is src/index.ts only.
 
 ## Design rules
 
-- Stay thin: every element resolves to a plain Playwright `Locator`. Do not add wrapper
-  methods that duplicate Locator behavior; AI agents should only need Playwright knowledge.
-- Functions and objects only (`page`, `section`, `sections`, `schema`); no classes.
+- Stay thin: elements, sections, collections and page objects are all Playwright `Locator`s
+  (sections are Proxies that add child elements). Do not add wrapper methods that duplicate
+  Locator behavior; AI agents should only need Playwright knowledge.
+- Every resolved Locator gets `describe("<Page>.<path>")` so failures name the element.
+- Functions and objects only (`definePage`, `section`, `sections`, `param`, `schema`); no classes.
+- Schema keys may not shadow Locator methods or page-object members (`Checked<S>` in src).
 - New API surface needs a clear reason and a type-level test in tests/types.check.ts.
 - `playwright-core` is a type-only peer dependency; the library has no runtime dependencies.
 
