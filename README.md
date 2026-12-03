@@ -11,7 +11,7 @@ The page definition doubles as a map of the site that both people and AI agents 
 ## Define
 
 ```ts
-import { page, schema, section, sections } from "blueprism";
+import { definePage, param, schema, section, sections } from "blueprism";
 
 // A reusable section schema
 export const ProductCard = schema({
@@ -21,15 +21,24 @@ export const ProductCard = schema({
 	addToCart: (r) => r.getByRole("button", { name: "Add to cart" }),
 });
 
-export const ProductsPage = page("/products", {
-	header: section(".site-header", {
-		search: (r) => r.getByRole("searchbox"),
-	}),
-	heading: (r) => r.getByRole("heading", { level: 1 }),
-	products: sections("article.product", ProductCard),
-});
+export const ProductsPage = definePage(
+	"/products",
+	{
+		header: section(".site-header", {
+			search: (r) => r.getByRole("searchbox"),
+		}),
+		heading: (r) => r.getByRole("heading", { level: 1 }),
+		products: sections("article.product", ProductCard),
+		// An element that takes arguments
+		productNamed: param((r, name: string) =>
+			r.locator("article.product").filter({ hasText: name }),
+		),
+	},
+	// name: prefix for error messages; expected: what load() waits for
+	{ name: "ProductsPage", expected: ["heading", "products"] },
+);
 
-export const ProductPage = page("/products/:id", {
+export const ProductPage = definePage("/products/:id", {
 	product: section("article.product", ProductCard),
 	stock: ".specs dd",
 });
@@ -37,18 +46,33 @@ export const ProductPage = page("/products/:id", {
 
 ## Use
 
-```ts
-const p = await ProductsPage(pwPage).load();
+Everything you get back is a Playwright `Locator`: elements, sections, collections and the page object itself.
 
-await p.header.search.fill("mug"); // Locator
+```ts
+const p = await ProductsPage(page).load();
+
+await expect(p.header).toBeVisible();
+await p.header.search.fill("mug");
+await expect(p.products).toHaveCount(3);
+await expect(p.products.name).toHaveText(["Ceramic Mug", "Linen Apron", "Brass Bookmark"]);
 await expect(p.products.first().name).toHaveText("Ceramic Mug");
 await p.products.filter({ hasText: "Mug" }).first().addToCart.click();
+await p.productNamed("Linen Apron").click();
 
 for (const card of await p.products.all()) {
 	console.log(await card.price.innerText());
 }
 
-await ProductPage(pwPage).load({ id: 3 }); // fills :id, then goto
+await ProductPage(page).load({ id: 3 }, { query: { ref: "list" } }); // /products/3?ref=list
+await expect(page).toHaveURL(ProductPage.pattern);
+```
+
+Failures name the element by its place in the definition:
+
+```
+Error: expect(locator).toHaveText(expected) failed
+
+Locator:  ProductsPage.products[1].name
 ```
 
 The same definitions work in `@playwright/test` specs and in plain `playwright` scraping scripts.
@@ -57,16 +81,21 @@ The same definitions work in `@playwright/test` specs and in plain `playwright` 
 
 The whole surface beyond Playwright itself:
 
-| On                        | API                                                                    |
-| ------------------------- | ---------------------------------------------------------------------- |
-| page object               | `load(params?)`, `isCurrent()`, `page`, `$` (the `:root` Locator)      |
-| `section(scope, schema)`  | its elements, plus `$` (the scope Locator)                             |
-| `sections(scope, schema)` | `$`, `nth(i)`, `first()`, `last()`, `filter(opts)`, `all()`, `count()` |
-| page definition           | `.url`, `.schema` (plain data)                                         |
+| API                                             | Returns                                                                                                                                                          |
+| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `definePage(url, schema, { name?, expected? })` | a page definition; call it with a `Page`                                                                                                                         |
+| page definition                                 | `.url`, `.schema`, `.pattern` (a `RegExp` for `toHaveURL`)                                                                                                       |
+| page object                                     | the `:root` Locator with its elements, plus `load(params?, { query?, timeout? })` and `isCurrent()`                                                              |
+| `section(scope, schema)`                        | the scope Locator with its elements                                                                                                                              |
+| `sections(scope, schema)`                       | a Locator over every item; `nth` / `first` / `last` / `filter` / `all` return items with their elements, and element properties match that element in every item |
+| `param((root, ...args) => Locator)`             | a function element: `p.productNamed("Mug")`                                                                                                                      |
+| `schema(obj)`                                   | the object, typed for reuse                                                                                                                                      |
 
 A finder is either a string (passed to `root.locator`) or a function `(root: Locator) => Locator`.
 
-Typos in element names, or treating `sections` as a single section, are type errors (see `tests/types.check.ts`).
+Type errors catch typos in element names, wrong `param` arguments, wrong `expected` keys, and schema keys that would shadow a `Locator` method (`filter`, `count`, `first`, ...) or a page-object member (`load`, `isCurrent`). See `tests/types.check.ts`.
+
+Requires Playwright 1.53 or later (for `Locator.describe`).
 
 ## Development
 

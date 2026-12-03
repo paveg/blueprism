@@ -22,7 +22,7 @@ for (const card of await list.products.all()) {
 		inStock: (await card.addToCart.count()) > 0,
 		stock: Number(await detail.stock.innerText()),
 	});
-	await detail.page.close();
+	await detail.page().close();
 }
 
 console.table(rows);
