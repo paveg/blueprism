@@ -45,6 +45,7 @@ definePage("/x", { s: sections(".s", { first: ".c" }) });
 // @ts-expect-error expected must name schema keys
 definePage("/x", { a: ".a" }, { expected: ["b"] });
 // @ts-expect-error `then` would make page objects thenable
+// oxlint-disable-next-line unicorn/no-thenable -- asserting that this key is rejected
 definePage("/x", { then: ".t" });
 // @ts-expect-error param elements cannot be expected (they need arguments)
 definePage("/x", { a: param((r, n: string) => r.getByText(n)) }, { expected: ["a"] });

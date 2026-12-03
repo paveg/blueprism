@@ -211,7 +211,7 @@ const attach = (
 	});
 
 const collection = (all: Locator, s: Schema, path: string): unknown => {
-	const item = (loc: Locator, label: string) => attach(loc.describe(label), s, label);
+	const item = (loc: Locator, itemPath: string) => attach(loc.describe(itemPath), s, itemPath);
 	return attach(all.describe(path), s, path, {
 		nth: (i: number) => item(all.nth(i), `${path}[${i}]`),
 		first: () => item(all.first(), `${path}[0]`),
