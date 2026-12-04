@@ -1,5 +1,11 @@
 # blueprism
 
+## 0.1.1
+
+### Patch Changes
+
+- [#9](https://github.com/paveg/blueprism/pull/9) [`f08481b`](https://github.com/paveg/blueprism/commit/f08481bbc79f0331d31dc301b9ee0fb09d70a108) Thanks [@paveg](https://github.com/paveg)! - Link the npm page to the documentation site (https://paveg.github.io/blueprism/) instead of the GitHub README.
+
 ## 0.1.0
 
 ### Minor Changes
