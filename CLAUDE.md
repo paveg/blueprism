@@ -20,6 +20,7 @@ Thin SitePrism-style page-object DSL for Playwright. Core is src/index.ts only.
 - pnpm lint / pnpm lint:fix — oxlint + oxfmt (tabs, double quotes, semicolons, 100 cols)
 - pnpm build — tsdown, ESM + CJS
 - pnpm scrape — examples/scrape.ts
+- pnpm mutation — Stryker mutation testing of src/index.ts with the Playwright suite (~3-4 min; CI breaks below 95%)
 - pnpm bench — micro-benchmark of DSL overhead vs hand-written Locators (bench/locators.ts)
 
 ## Workflow

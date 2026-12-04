@@ -165,7 +165,7 @@ const find = (root: Scope, finder: Finder): Locator =>
 const label = (arg: unknown): string => {
 	if (typeof arg === "string") return JSON.stringify(arg);
 	if (typeof arg === "bigint") return `${arg}n`;
-	if (arg instanceof RegExp || typeof arg !== "object" || arg === null) return String(arg);
+	if (arg instanceof RegExp || typeof arg !== "object") return String(arg);
 	try {
 		return JSON.stringify(arg);
 	} catch {
@@ -254,6 +254,7 @@ const ORIGIN = "[a-z][a-z0-9+.-]*://[^/?#]+";
 const urlPattern = (url: string): RegExp => {
 	const [beforeHash] = splitHash(url);
 	const q = beforeHash.indexOf("?");
+	// Stryker disable next-line Regex: "./" appears only as the leading segment of a template
 	const rawPath = (q === -1 ? beforeHash : beforeHash.slice(0, q)).replace(/^\.\//, "");
 	const query = q === -1 ? "" : beforeHash.slice(q + 1);
 	const path = escapeRegExp(rawPath.replace(/\/$/, "")).replace(
@@ -314,8 +315,10 @@ export const definePage = <const S extends Schema>(
 	let checked = false;
 	const def = (pwPage: Page): PageObject<S> => {
 		const root = pwPage.locator(":root");
+		// Stryker disable next-line ConditionalExpression: checking every time is only slower
 		if (!checked) {
 			assertNoReserved(s, root, name);
+			// Stryker disable next-line BooleanLiteral: checking every time is only slower
 			checked = true;
 		}
 		const po = attach(
