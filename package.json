@@ -1,6 +1,6 @@
 {
 	"name": "blueprism",
-	"version": "0.1.1",
+	"version": "0.2.0",
 	"description": "Thin SitePrism-style page-object DSL for Playwright: declare page structure once, get plain Locators back",
 	"keywords": [
 		"e2e",

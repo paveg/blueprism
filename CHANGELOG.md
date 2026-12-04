@@ -1,5 +1,13 @@
 # blueprism
 
+## 0.2.0
+
+### Minor Changes
+
+- [#14](https://github.com/paveg/blueprism/pull/14) [`ccb07cb`](https://github.com/paveg/blueprism/commit/ccb07cbf577ff2fb024de36e723c413e4db11ebd) Thanks [@paveg](https://github.com/paveg)! - `param()` takes an optional schema, so an element picked by argument has child elements: `p.card("Mug").price`, described as `Page.card("Mug").price`. Filtered collections are described with their options (`Page.cards.filter({ hasText: "Mug" })[0]`, `has` / `hasNot` Locators by their own description). New type export `PageObjectOf<typeof Page>` names a page object type for helpers and fixtures.
+
+  Page objects, sections and collections are cheaper to build: creating a page object is about 5x faster, and `nth` / `filter` chains about 2x, with no change in behavior.
+
 ## 0.1.1
 
 ### Patch Changes
