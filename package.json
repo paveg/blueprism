@@ -72,6 +72,10 @@
 	"pnpm": {
 		"onlyBuiltDependencies": [
 			"esbuild"
-		]
+		],
+		"overrides": {
+			"minimatch@<11.0.8": "^11.0.9",
+			"qs@<6.16.1": "^6.17.1"
+		}
 	}
 }
