@@ -40,6 +40,8 @@ jobs:
       - run: pnpm test
       - run: pnpm scrape
       - run: pnpm build
+      - name: Check the package as published (publint, attw, ESM/CJS smoke test, tarball contents)
+        run: pnpm check:package
 
   # Proves blueprism works for Bun users on a machine without Node.js: Bun installs the packages
   # (migrating pnpm-lock.yaml, so versions match), then runs the Playwright suite and the scraping
