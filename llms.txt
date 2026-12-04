@@ -2,7 +2,7 @@
 
 > blueprism is a thin page-object DSL for Playwright, written in TypeScript and MIT licensed. You declare a page's structure once (elements, nested sections, repeated sections, URL) as plain objects, and every element, section, collection and page object you get back is a Playwright `Locator`. There is no wrapper API: anything you can do with a Locator, you do directly.
 
-Install with `npm install -D blueprism` (needs Playwright 1.53+ and Node.js 22+). Exports: `definePage`, `section`, `sections`, `param`, `schema`.
+Install with `npm install -D blueprism` or `bun add -d blueprism` (needs Playwright 1.53+ and Node.js 22+; or Bun 1.4.3+ with Playwright 1.65+, run as `bunx --bun playwright test`). Exports: `definePage`, `section`, `sections`, `param`, `schema`.
 
 Key facts:
 
