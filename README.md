@@ -204,7 +204,7 @@ pnpm exec playwright install chromium
 pnpm test       # Playwright specs against a local fixture shop
 pnpm typecheck  # includes type-level tests
 pnpm lint
-pnpm mutation   # Stryker mutation testing (3 to 4 minutes)
+pnpm mutation   # Stryker mutation testing (4 to 5 minutes)
 pnpm bench      # DSL overhead vs hand-written Locators
 pnpm scrape     # scraping example using the same definitions
 pnpm build

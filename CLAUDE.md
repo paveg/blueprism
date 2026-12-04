@@ -26,7 +26,7 @@ has a copy in tests/recipes.spec.ts; keep them in sync. Update docs/api.md for a
 - pnpm build — tsdown, ESM + CJS
 - pnpm scrape — examples/scrape.ts
 - site/build.sh — assembles the Pages site (site/index.html, llms.txt, llms-full.txt from README + docs/) into _site/
-- pnpm mutation — Stryker mutation testing of src/index.ts with the Playwright suite (~3-4 min; CI breaks below 95%)
+- pnpm mutation — Stryker mutation testing of src/index.ts with the Playwright suite (~4-5 min; CI splits it into three line-range shards in mutation.yml, each breaking below 95%)
 - pnpm bench — micro-benchmark of DSL overhead vs hand-written Locators (bench/locators.ts)
 - pnpm check:package — after build: publint --strict, attw, ESM/CJS smoke test, tarball file list, npm consumer type-check on the oldest supported Playwright (tests/package/dist.check.mjs, needs network)
 - pnpm changeset — add a changeset for any user-visible change
