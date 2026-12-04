@@ -15,8 +15,8 @@ Thin SitePrism-style page-object DSL for Playwright. Core is src/index.ts only.
 
 ## Docs
 
-User docs: README.md, docs/{guide,api,recipes,performance}.md, llms.txt, site/. Snippets in docs/recipes.md
-are run by tests/recipes.spec.ts; keep them in sync. Update docs/api.md for any API change.
+User docs: README.md, docs/{guide,api,recipes,performance}.md, llms.txt, site/. Each snippet in docs/recipes.md
+has a copy in tests/recipes.spec.ts; keep them in sync. Update docs/api.md for any API change.
 
 ## Commands
 

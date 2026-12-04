@@ -35,8 +35,8 @@ The numbers vary between machines; the ratios are what to watch.
 ## Testing
 
 - **Real browser.** `pnpm test` runs Playwright specs against a small fixture shop
-  (`fixtures/server.ts`). [tests/recipes.spec.ts](../tests/recipes.spec.ts) runs the snippets in
-  the recipes page.
+  (`fixtures/server.ts`). [tests/recipes.spec.ts](../tests/recipes.spec.ts) runs a copy of each
+  snippet in the recipes page.
 - **Types.** `pnpm typecheck` compiles [tests/types.check.ts](../tests/types.check.ts), where each
   `@ts-expect-error` proves the type checker rejects a mistake.
 - **Mutation testing.** `pnpm mutation` runs [Stryker](https://stryker-mutator.io): it changes

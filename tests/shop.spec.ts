@@ -245,6 +245,7 @@ test("pattern escapes the template and handles param names, ./ and absolute URLs
 	expect(definePage("/a.b", {}).pattern.test("http://h/a.b")).toBe(true);
 	expect(definePage("/users/:userId", {}).pattern.test("http://h/users/42")).toBe(true);
 	expect(definePage("/products/", {}).pattern.test("http://h/products")).toBe(true);
+	expect(definePage("/v1./items", {}).pattern.test("http://h/v1./items")).toBe(true);
 	const Relative = definePage("./products", {});
 	expect(Relative.pattern.test("http://h/products")).toBe(true);
 	expect(Relative.pattern.test("http://h/shop/products")).toBe(true);

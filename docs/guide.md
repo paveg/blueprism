@@ -175,7 +175,8 @@ export const ProductPage = definePage("/products/:id", { header: section(".site-
 ## Error messages
 
 Every Locator blueprism returns is described with `Locator.describe()` by its path, so Playwright's
-errors, traces and UI mode name the element:
+errors, traces and UI mode name the element. A failing
+`expect(p.products.nth(1).name).toHaveText("Mug")` reports:
 
 ```
 Error: expect(locator).toHaveText(expected) failed

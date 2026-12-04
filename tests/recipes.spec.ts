@@ -28,6 +28,11 @@ const test = base.extend<{ products: Products }>({
 	products: async ({ page }, use) => use(await ProductsPage(page).load()),
 });
 
+test("search", async ({ products }) => {
+	await products.header.search.fill("mug");
+	await expect(products.header.search).toHaveValue("mug");
+});
+
 test("flows + fixture", async ({ products: p }) => {
 	await search(p, "brass");
 	await addToCart(p, "Brass Bookmark");
@@ -75,6 +80,8 @@ test("layout spread", async ({ page }) => {
 		footer: section("footer", { links: "a" }),
 	});
 	const PP = definePage("/products", { ...Layout, heading: "h1" });
+	const Detail = definePage("/products/:id", { ...Layout, stock: ".specs dd" });
+	await expect((await Detail(page).load({ id: 3 })).stock).toHaveText("40");
 	const p = await PP(page).load();
 	await expect(p.header.cartCount).toHaveText("0");
 	await expect(p.heading).toHaveText("Products");

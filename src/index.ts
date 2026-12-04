@@ -266,7 +266,6 @@ const urlPattern = (url: string): RegExp => {
 		encodeTemplate(url).replace(new RegExp(`^${ORIGIN}`, "i"), (o) => o.toLowerCase()),
 	);
 	const q = beforeHash.indexOf("?");
-	// Stryker disable next-line Regex: "./" appears only as the leading segment of a template
 	const rawPath = (q === -1 ? beforeHash : beforeHash.slice(0, q)).replace(/^\.\//, "");
 	const query = q === -1 ? "" : beforeHash.slice(q + 1);
 	const path = escapeRegExp(rawPath.replace(/\/$/, "")).replace(
