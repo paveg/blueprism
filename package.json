@@ -79,6 +79,11 @@
 	"peerDependencies": {
 		"playwright-core": ">=1.53.0"
 	},
+	"peerDependenciesMeta": {
+		"playwright-core": {
+			"optional": true
+		}
+	},
 	"engines": {
 		"node": ">=22"
 	},

@@ -38,8 +38,8 @@ Changes to tests, CI, the site or the repository's own tooling need none.
    provenance, push the `v<version>` tag and create the GitHub release.
 
 `pnpm check:package` runs in CI after the build: [publint](https://publint.dev) (strict),
-[are the types wrong](https://arethetypeswrong.github.io), an ESM and CommonJS smoke test and a check
-of the files in the tarball ([tests/package/dist.check.mjs](../tests/package/dist.check.mjs)).
+[are the types wrong](https://arethetypeswrong.github.io), an ESM and CommonJS smoke test, a check
+of the files in the tarball, and a type-check of an npm project on the oldest supported Playwright ([tests/package/dist.check.mjs](../tests/package/dist.check.mjs)).
 
 ## First release (one time)
 
@@ -48,7 +48,8 @@ first version by hand:
 
 1. Merge the pull request that adds the release setup. The `Release` workflow opens the Version
    Packages pull request for 0.1.0.
-2. Check out that pull request's branch (`changeset-release/main`) and publish it from your machine:
+2. Check out that pull request's branch (`changeset-release/main`) and publish it from your machine
+   with npm 10.7 or later (older npm ignores `--provenance=false` here):
 
    ```sh
    pnpm install --frozen-lockfile
