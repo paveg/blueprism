@@ -8,3 +8,4 @@ playwright-report/
 .stryker-tmp/
 reports/
 _site/
+bun.lock

@@ -128,4 +128,5 @@ at any depth; a runtime check catches loosely typed schemas when the first page 
 
 - Playwright 1.53 or later (`Locator.describe`). `playwright-core` is a type-only peer dependency;
   blueprism imports nothing from Playwright at runtime.
-- Node.js 22 or later. ESM and CommonJS builds are included.
+- Node.js 22 or later, or Bun 1.4 or later with Playwright 1.65 or later (`bunx --bun playwright
+  test`). ESM and CommonJS builds are included.

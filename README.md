@@ -52,9 +52,26 @@ Locator:  ProductsPage.products.name
 
 ```sh
 npm install -D blueprism      # or: pnpm add -D blueprism / yarn add -D blueprism
+bun add -d blueprism          # Bun, no Node.js needed
 ```
 
-blueprism needs Playwright 1.53 or later (`@playwright/test` or `playwright`) and Node.js 22 or later.
+blueprism needs Playwright 1.53 or later (`@playwright/test` or `playwright`) and either Node.js 22
+or later or Bun 1.4 or later. blueprism itself has no runtime dependencies, so it runs wherever
+Playwright runs.
+
+### With Bun
+
+Playwright 1.65 and later run under Bun. Pass `--bun`, or `bunx` starts Playwright on Node.js:
+
+```sh
+bun add -d blueprism @playwright/test
+bunx --bun playwright install chromium
+bunx --bun playwright test
+```
+
+CI runs the whole suite and the scraping example this way on a runner with Node.js removed.
+Playwright's own limits under Bun apply: no watch mode, and `--tsconfig` and tsconfig JSX options
+have no effect. See the [Playwright release notes](https://playwright.dev/docs/release-notes).
 
 > blueprism is not on npm yet; the first release is being prepared.
 
