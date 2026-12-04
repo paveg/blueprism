@@ -1,7 +1,7 @@
 import { test as base, expect } from "@playwright/test";
 import { ProductPage, ProductsPage } from "../examples/pages.js";
 import { startFixtureServer } from "../fixtures/server.js";
-import { definePage, param, sections } from "../src/index.js";
+import { definePage, param, section, sections } from "../src/index.js";
 
 const test = base.extend<object, { baseURLFixture: string }>({
 	baseURLFixture: [
@@ -186,4 +186,108 @@ test("literal colons and trailing slashes in URLs", async ({ page }) => {
 	expect(ProductPage.pattern.test("http://h/products/1/")).toBe(true);
 	expect(ProductPage.pattern.test("http://h/products/")).toBe(false);
 	await expect(Wiki(page).load()).resolves.toBeDefined();
+});
+
+test("repeated access returns the same Locator, per page object", async ({ page, context }) => {
+	const p = ProductsPage(page);
+	expect(p.header).toBe(p.header);
+	expect(p.header.search).toBe(p.header.search);
+	expect(p.products.name).toBe(p.products.name);
+	expect(p.productNamed).toBe(p.productNamed);
+	expect(p.header.click).toBe(p.header.click);
+	const other = await context.newPage();
+	const q = ProductsPage(other);
+	expect(q.header).not.toBe(p.header);
+	expect(q.header.page()).toBe(other);
+	expect(p.header.page()).toBe(page);
+});
+
+test("a rejected schema is rejected on every page object", async ({ page }) => {
+	const Bad = definePage("/products", { count: ".c" } as Record<string, string>);
+	expect(() => Bad(page)).toThrow("shadows");
+	expect(() => Bad(page)).toThrow("shadows");
+});
+
+test("param descriptions label every kind of argument", async ({ page }) => {
+	const D = definePage("/x", {
+		by: param((r, ...args: unknown[]) => r.getByText(String(args.length))),
+	});
+	const d = D(page);
+	expect(String(d.by(1n, null))).toContain("/x.by(1n, null)");
+	expect(String(d.by({ a: 1 }, "s"))).toContain('/x.by({"a":1}, "s")');
+	const circular: Record<string, unknown> = {};
+	circular.self = circular;
+	expect(String(d.by(circular))).toContain("/x.by([object Object])");
+});
+
+test("collection items are described by position", async ({ page }) => {
+	const p = await ProductsPage(page).load();
+	expect(String(p.products.last().name)).toContain("ProductsPage.products[-1].name");
+	const items = await p.products.all();
+	expect(String(items[2]?.name)).toContain("ProductsPage.products[2].name");
+});
+
+test("a section is a single Locator, not a collection", async ({ page }) => {
+	const p = await ProductsPage(page).load();
+	// Locator#first() on a section is plain Playwright: it knows nothing about the schema.
+	expect((p.header.first() as unknown as Record<string, unknown>).search).toBeUndefined();
+	expect(p.products.first().name).toBeDefined();
+});
+
+test("the page object is the :root Locator", async ({ page }) => {
+	const p = await ProductsPage(page).load();
+	await expect(p).toHaveCount(1);
+	await expect(p.locator("h1")).toHaveText("Products");
+});
+
+test("pattern escapes the template and handles param names, ./ and absolute URLs", () => {
+	expect(definePage("/a.b", {}).pattern.test("http://h/axb")).toBe(false);
+	expect(definePage("/a.b", {}).pattern.test("http://h/a.b")).toBe(true);
+	expect(definePage("/users/:userId", {}).pattern.test("http://h/users/42")).toBe(true);
+	expect(definePage("/products/", {}).pattern.test("http://h/products")).toBe(true);
+	expect(definePage("/v1./items", {}).pattern.test("http://h/v1./items")).toBe(true);
+	const Relative = definePage("./products", {});
+	expect(Relative.pattern.test("http://h/products")).toBe(true);
+	expect(Relative.pattern.test("http://h/shop/products")).toBe(true);
+	const Absolute = definePage("https://example.com/shop", {});
+	expect(Absolute.pattern.test("https://example.com/shop")).toBe(true);
+	expect(Absolute.pattern.test("https://other.com/shop")).toBe(false);
+	expect(definePage("HTTPS://example.com/shop", {}).pattern.test("https://example.com/shop")).toBe(
+		true,
+	);
+});
+
+test("load appends query to a template that already has one", async ({ page }) => {
+	const Items = definePage("/products?tab=items", {});
+	await Items(page).load({}, { query: { q: "brass" } });
+	expect(page.url()).toMatch(/\/products\?tab=items&q=brass$/);
+});
+
+test("page-object members and nested clashes are rejected at runtime", async ({ page }) => {
+	for (const key of ["load", "isCurrent", "then"]) {
+		const wide: Record<string, string> = { [key]: ".x" };
+		expect(() => definePage("/p", wide)(page)).toThrow(`/p.${key}: schema key shadows`);
+	}
+	const nested = { s: section(".s", { first: ".c" } as Record<string, string>) };
+	expect(() => definePage("/p", nested)(page)).toThrow("/p.s.first: schema key shadows");
+});
+
+test("pattern matches what the browser shows for non-ASCII, spaces and host case", async ({
+	page,
+}) => {
+	for (const template of [
+		"/wiki/東京",
+		"/my page",
+		"/products?q=brass mug",
+		"/wiki/%E6%9D%B1%E4%BA%AC",
+	]) {
+		const P = definePage(template, {});
+		await P(page).load();
+		expect(P(page).isCurrent(), `${template} vs ${page.url()}`).toBe(true);
+	}
+	expect(definePage("/wiki/東京", {}).pattern.test("http://h/wiki/大阪")).toBe(false);
+	expect(definePage("/bad%E0", {}).pattern.test("http://h/bad%E0")).toBe(true);
+	const Absolute = definePage("HTTP://Example.COM/Shop", {});
+	expect(Absolute.pattern.test("http://example.com/Shop")).toBe(true);
+	expect(Absolute.pattern.test("http://example.com/shop")).toBe(false);
 });

@@ -46,10 +46,14 @@
 		"typecheck": "tsc --noEmit",
 		"scrape": "tsx examples/scrape.ts",
 		"fixture": "tsx fixtures/server.ts",
-		"format": "oxfmt"
+		"format": "oxfmt",
+		"bench": "tsx bench/locators.ts",
+		"mutation": "stryker run"
 	},
 	"devDependencies": {
 		"@playwright/test": "1.63.0",
+		"@stryker-mutator/core": "10.1.1",
+		"@stryker-mutator/typescript-checker": "10.1.1",
 		"@types/node": "^22.20.7",
 		"oxfmt": "0.81.0",
 		"oxlint": "1.96.0",

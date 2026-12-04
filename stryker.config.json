@@ -1,0 +1,22 @@
+{
+	"$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
+	"mutate": ["src/index.ts"],
+	"testRunner": "command",
+	"commandRunner": {
+		"command": "pnpm exec playwright test --trace off --reporter=dot -x"
+	},
+	"checkers": ["typescript"],
+	"tsconfigFile": "tsconfig.json",
+	"reporters": ["clear-text", "progress", "html"],
+	"htmlReporter": {
+		"fileName": "reports/mutation/index.html"
+	},
+	"thresholds": {
+		"high": 95,
+		"low": 90,
+		"break": 95
+	},
+	"tempDirName": ".stryker-tmp",
+	"cleanTempDir": "always",
+	"plugins": ["@stryker-mutator/typescript-checker"]
+}

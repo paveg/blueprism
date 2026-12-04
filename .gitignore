@@ -5,3 +5,6 @@ playwright-report/
 *.tsbuildinfo
 .DS_Store
 .claude/settings.local.json
+.stryker-tmp/
+reports/
+_site/
