@@ -139,6 +139,11 @@ await expect(p.productNamed("Linen Apron").soldOut).toHaveText("Sold out");
 The result is a section: still a Locator, with the children of its schema. The description
 continues the path: `ProductsPage.productNamed("Linen Apron").soldOut`.
 
+To pick one block by its name, prefer a `param` that asks for the name, such as
+`param((r, name: string) => r.getByRole("region", { name }), schema)`, over
+`sections(...).filter({ has }).first()`. The `param` keeps Playwright's strictness (two matches
+fail instead of silently taking the first) and checks the accessible name.
+
 ## Pages, URLs and loading
 
 `definePage(url, schema, options?)` returns a definition. Call it with a Playwright `Page` to get
@@ -163,6 +168,8 @@ export const ProductPage = definePage(
 - **`pattern`** is a `RegExp` that matches full URLs of the page, as the browser reports them
   (percent-encoded, lowercase host), so templates may use plain text such as `/wiki/東京`:
   `await expect(page).toHaveURL(ProductPage.pattern)`.
+  It checks the page, not the whole URL: any origin, extra query parameters and any fragment match.
+  When those matter, assert them as well, for example `toHaveURL("/products?tab=items")`.
 - **`isCurrent()`** tests the current URL against `pattern`.
 - **`name`** prefixes element descriptions. Without it the URL template is used.
 
