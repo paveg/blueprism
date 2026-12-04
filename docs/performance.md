@@ -43,5 +43,6 @@ The numbers vary between machines; the ratios are what to watch.
   `src/index.ts` in small ways (flips a condition, empties a string, drops a branch) and checks
   that some test fails for each change. Changes that the TypeScript compiler rejects are skipped.
   The score is 100% today, and the Mutation workflow fails a pull request below 95%. It takes 3 to
-  4 minutes locally; CI reuses results for unchanged code with Stryker's incremental mode. The HTML
+  4 minutes. CI always runs every mutant, because the Playwright suite runs as one command and
+  Stryker cannot tell which tests a change affects. The HTML
   report is uploaded as the `mutation-report` artifact.

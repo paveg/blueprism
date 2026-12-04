@@ -251,8 +251,20 @@ const ORIGIN = "[a-z][a-z0-9+.-]*://[^/?#]+";
  * trailing slash is optional), the template's own query parameters first (others may follow),
  * and any fragment. A template without a leading `/` is relative to the base path `baseURL` adds.
  */
+/** Percent-encode a template the way the browser shows its URL; leave malformed escapes alone. */
+const encodeTemplate = (s: string): string => {
+	try {
+		return encodeURI(decodeURI(s));
+	} catch {
+		return s;
+	}
+};
+
 const urlPattern = (url: string): RegExp => {
-	const [beforeHash] = splitHash(url);
+	// The browser reports URLs percent-encoded and with a lowercase scheme and host.
+	const [beforeHash] = splitHash(
+		encodeTemplate(url).replace(new RegExp(`^${ORIGIN}`, "i"), (o) => o.toLowerCase()),
+	);
 	const q = beforeHash.indexOf("?");
 	// Stryker disable next-line Regex: "./" appears only as the leading segment of a template
 	const rawPath = (q === -1 ? beforeHash : beforeHash.slice(0, q)).replace(/^\.\//, "");
@@ -261,7 +273,7 @@ const urlPattern = (url: string): RegExp => {
 		/(?<=\/):([A-Za-z_]\w*)/g,
 		"[^/?#]+",
 	);
-	const origin = new RegExp(`^${ORIGIN}`, "i").test(rawPath)
+	const origin = new RegExp(`^${ORIGIN}`).test(rawPath)
 		? ""
 		: rawPath.startsWith("/")
 			? `(?:${ORIGIN})?`
@@ -311,16 +323,15 @@ export const definePage = <const S extends Schema>(
 ): PageDef<S> => {
 	const pattern = urlPattern(url);
 	const name = options.name ?? url;
-	// Locator members are the same for every page, so the schema is checked on first use only.
-	let checked = false;
+	// Locator members are the same for every page, so the schema is checked on first use only:
+	// a passing check replaces itself with a no-op.
+	let check = (root: Locator): void => {
+		assertNoReserved(s, root, name);
+		check = () => {};
+	};
 	const def = (pwPage: Page): PageObject<S> => {
 		const root = pwPage.locator(":root");
-		// Stryker disable next-line ConditionalExpression: checking every time is only slower
-		if (!checked) {
-			assertNoReserved(s, root, name);
-			// Stryker disable next-line BooleanLiteral: checking every time is only slower
-			checked = true;
-		}
+		check(root);
 		const po = attach(
 			root.describe(name),
 			s,

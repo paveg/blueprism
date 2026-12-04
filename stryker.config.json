@@ -18,6 +18,5 @@
 	},
 	"tempDirName": ".stryker-tmp",
 	"cleanTempDir": "always",
-	"plugins": ["@stryker-mutator/typescript-checker"],
-	"incrementalFile": "reports/stryker-incremental.json"
+	"plugins": ["@stryker-mutator/typescript-checker"]
 }

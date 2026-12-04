@@ -15,13 +15,17 @@ Describe a page once. Get plain Playwright `Locator`s back, named after where th
 </div>
 
 ```ts
-export const ProductsPage = definePage("/products", {
-	search: (r) => r.getByRole("searchbox"),
-	products: sections("article.product", {
-		name: (r) => r.getByRole("heading"),
-		addToCart: (r) => r.getByRole("button", { name: "Add to cart" }),
-	}),
-});
+export const ProductsPage = definePage(
+	"/products",
+	{
+		search: (r) => r.getByRole("searchbox"),
+		products: sections("article.product", {
+			name: (r) => r.getByRole("heading"),
+			addToCart: (r) => r.getByRole("button", { name: "Add to cart" }),
+		}),
+	},
+	{ name: "ProductsPage" },
+);
 
 const p = await ProductsPage(page).load();
 await p.products.filter({ hasText: "Mug" }).first().addToCart.click();
@@ -30,7 +34,7 @@ await expect(p.products.name).toHaveText(["Ceramic Mug", "Linen Apron", "Brass B
 
 ```
 Error: expect(locator).toHaveText(expected) failed
-Locator:  ProductsPage.products[1].name
+Locator:  ProductsPage.products.name
 ```
 
 ## Why blueprism
@@ -163,7 +167,8 @@ read one file.
 ## Quality
 
 The suite runs in a real browser against a fixture shop. [Stryker](https://stryker-mutator.io)
-mutation testing runs on every change to the source and fails below a 95% score; it is at 100%
+mutation testing runs on every pull request that touches the source or tests and fails below a
+95% score; it is at 100%
 today. A benchmark measures what the DSL costs over hand-written Locators: about 1 to 4 µs per
 access, next to roughly 1.5 ms for one browser round trip. Details are in
 [Performance and testing](docs/performance.md).

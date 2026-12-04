@@ -1,7 +1,7 @@
 # Guide
 
-This guide builds a page definition step by step. Every snippet runs against the fixture shop in
-`fixtures/server.ts`; the complete definitions are in [examples/pages.ts](../examples/pages.ts).
+This guide builds a page definition step by step. The snippets use the fixture shop in
+`fixtures/server.ts`; complete definitions for it are in [examples/pages.ts](../examples/pages.ts).
 
 - [The idea](#the-idea)
 - [Elements](#elements)
@@ -46,10 +46,11 @@ Prefer role, label and text queries in functions; they are what Playwright recom
 survive markup changes. Strings are handy for stable class names.
 
 For top-level elements the parent is the Playwright `Page`, not a `:root` Locator. That keeps them
-usable as `filter({ has })` arguments:
+usable as `filter({ has })` arguments. With a top-level `soldOut: ".sold-out"` next to
+`products`:
 
 ```ts
-await expect(p.cards.filter({ has: p.soldOut })).toHaveCount(1);
+await expect(p.products.filter({ has: p.soldOut })).toHaveCount(1);
 ```
 
 ## Sections
@@ -143,7 +144,8 @@ export const ProductPage = definePage(
   reads naturally. A missing parameter throws before navigating.
 - **`expected`** lists the elements that prove the page is ready. For a collection, blueprism
   waits for the first item.
-- **`pattern`** is a `RegExp` that matches full URLs of the page:
+- **`pattern`** is a `RegExp` that matches full URLs of the page, as the browser reports them
+  (percent-encoded, lowercase host), so templates may use plain text such as `/wiki/東京`:
   `await expect(page).toHaveURL(ProductPage.pattern)`.
 - **`isCurrent()`** tests the current URL against `pattern`.
 - **`name`** prefixes element descriptions. Without it the URL template is used.

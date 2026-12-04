@@ -39,10 +39,11 @@ Returns a **page definition**:
 | `.schema`  | `S`                          | the schema object                                                       |
 | `.pattern` | `RegExp`                     | matches full URLs of the page; use with `expect(page).toHaveURL()`      |
 
-**URL templates.** `:name` right after a `/` is a parameter that matches one path segment. Other
+**URL templates.** `:name` right after a `/` before any `#` fragment is a parameter that matches one path segment. Other
 colons are literal. A trailing slash is optional when matching. The template's own query
 parameters must come first in a matching URL; others may follow. Any fragment matches. A template
-without a leading `/` is relative to the base path, like Playwright's `baseURL` handling.
+without a leading `/` is relative to the base path, like Playwright's `baseURL` handling. The template is
+matched as the browser reports URLs: percent-encoded, with a lowercase scheme and host.
 
 ## Page object
 

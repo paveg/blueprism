@@ -451,7 +451,7 @@
     addToCart: (r) =&gt;
       r.<span class="f">getByRole</span>(<span class="s">"button"</span>, { name: <span class="s">"Add to cart"</span> }),
   }),
-});</pre>
+}, { name: <span class="s">"ProductsPage"</span> });</pre>
 						</div>
 						<div class="panel">
 							<div class="label"><span>shop.spec.ts</span><span>use</span></div>
@@ -477,7 +477,7 @@
 						<pre>
 Error: expect(locator).toHaveText(expected) failed
 
-Locator:  ProductsPage.products[1].name</pre>
+Locator:  ProductsPage.products.name</pre>
 					</div>
 				</div>
 			</div>
@@ -585,8 +585,8 @@ Locator:  ProductsPage.products[1].name</pre>
 								<tr>
 									<td><code>definePage(url, schema, options)</code></td>
 									<td>
-										call it with a Page: the <code>:root</code> Locator plus <code>load()</code>,
-										<code>isCurrent()</code> and a URL <code>pattern</code>
+										a definition with a URL <code>pattern</code>; call it with a Page for the
+										<code>:root</code> Locator plus <code>load()</code> and <code>isCurrent()</code>
 									</td>
 								</tr>
 							</tbody>

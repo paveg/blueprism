@@ -251,7 +251,7 @@ test("pattern escapes the template and handles param names, ./ and absolute URLs
 	const Absolute = definePage("https://example.com/shop", {});
 	expect(Absolute.pattern.test("https://example.com/shop")).toBe(true);
 	expect(Absolute.pattern.test("https://other.com/shop")).toBe(false);
-	expect(definePage("HTTPS://example.com/shop", {}).pattern.test("HTTPS://example.com/shop")).toBe(
+	expect(definePage("HTTPS://example.com/shop", {}).pattern.test("https://example.com/shop")).toBe(
 		true,
 	);
 });
@@ -269,4 +269,24 @@ test("page-object members and nested clashes are rejected at runtime", async ({ 
 	}
 	const nested = { s: section(".s", { first: ".c" } as Record<string, string>) };
 	expect(() => definePage("/p", nested)(page)).toThrow("/p.s.first: schema key shadows");
+});
+
+test("pattern matches what the browser shows for non-ASCII, spaces and host case", async ({
+	page,
+}) => {
+	for (const template of [
+		"/wiki/東京",
+		"/my page",
+		"/products?q=brass mug",
+		"/wiki/%E6%9D%B1%E4%BA%AC",
+	]) {
+		const P = definePage(template, {});
+		await P(page).load();
+		expect(P(page).isCurrent(), `${template} vs ${page.url()}`).toBe(true);
+	}
+	expect(definePage("/wiki/東京", {}).pattern.test("http://h/wiki/大阪")).toBe(false);
+	expect(definePage("/bad%E0", {}).pattern.test("http://h/bad%E0")).toBe(true);
+	const Absolute = definePage("HTTP://Example.COM/Shop", {});
+	expect(Absolute.pattern.test("http://example.com/Shop")).toBe(true);
+	expect(Absolute.pattern.test("http://example.com/shop")).toBe(false);
 });
