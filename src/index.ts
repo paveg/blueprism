@@ -191,6 +191,9 @@ const resolve = (root: Scope, entry: Entry, path: string): unknown => {
 /**
  * Wrap a Locator so schema keys resolve to child elements (searched in `scope`, which defaults
  * to the Locator itself); everything else is the Locator.
+ *
+ * Locators are immutable, so each child and each bound Locator method is built once per wrapper
+ * and reused: repeated access is a Map lookup, and `p.header === p.header`.
  */
 const attach = (
 	target: Locator,
@@ -198,17 +201,25 @@ const attach = (
 	path: string,
 	extra: Record<string, unknown> = {},
 	scope: Scope = target,
-): unknown =>
-	new Proxy(target, {
+): unknown => {
+	const cache = new Map<PropertyKey, unknown>();
+	return new Proxy(target, {
 		get: (t, key) => {
-			if (typeof key === "string") {
-				if (Object.hasOwn(extra, key)) return extra[key];
-				if (Object.hasOwn(s, key)) return resolve(scope, s[key] as Entry, `${path}.${key}`);
+			if (cache.has(key)) return cache.get(key);
+			let value: unknown;
+			if (typeof key === "string" && Object.hasOwn(extra, key)) value = extra[key];
+			else if (typeof key === "string" && Object.hasOwn(s, key)) {
+				value = resolve(scope, s[key] as Entry, `${path}.${key}`);
+			} else {
+				value = Reflect.get(t, key, t);
+				if (typeof value !== "function") return value;
+				value = value.bind(t);
 			}
-			const value: unknown = Reflect.get(t, key, t);
-			return typeof value === "function" ? value.bind(t) : value;
+			cache.set(key, value);
+			return value;
 		},
 	});
+};
 
 const collection = (all: Locator, s: Schema, path: string): unknown => {
 	const item = (loc: Locator, itemPath: string) => attach(loc.describe(itemPath), s, itemPath);
@@ -299,9 +310,14 @@ export const definePage = <const S extends Schema>(
 ): PageDef<S> => {
 	const pattern = urlPattern(url);
 	const name = options.name ?? url;
+	// Locator members are the same for every page, so the schema is checked on first use only.
+	let checked = false;
 	const def = (pwPage: Page): PageObject<S> => {
 		const root = pwPage.locator(":root");
-		assertNoReserved(s, root, name);
+		if (!checked) {
+			assertNoReserved(s, root, name);
+			checked = true;
+		}
 		const po = attach(
 			root.describe(name),
 			s,

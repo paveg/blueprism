@@ -187,3 +187,23 @@ test("literal colons and trailing slashes in URLs", async ({ page }) => {
 	expect(ProductPage.pattern.test("http://h/products/")).toBe(false);
 	await expect(Wiki(page).load()).resolves.toBeDefined();
 });
+
+test("repeated access returns the same Locator, per page object", async ({ page, context }) => {
+	const p = ProductsPage(page);
+	expect(p.header).toBe(p.header);
+	expect(p.header.search).toBe(p.header.search);
+	expect(p.products.name).toBe(p.products.name);
+	expect(p.productNamed).toBe(p.productNamed);
+	expect(p.header.click).toBe(p.header.click);
+	const other = await context.newPage();
+	const q = ProductsPage(other);
+	expect(q.header).not.toBe(p.header);
+	expect(q.header.page()).toBe(other);
+	expect(p.header.page()).toBe(page);
+});
+
+test("a rejected schema is rejected on every page object", async ({ page }) => {
+	const Bad = definePage("/products", { count: ".c" } as Record<string, string>);
+	expect(() => Bad(page)).toThrow("shadows");
+	expect(() => Bad(page)).toThrow("shadows");
+});
