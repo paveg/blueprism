@@ -53,6 +53,47 @@ test("param elements take arguments", async ({ page }) => {
 	await expect(p.productNamed("Nope")).toHaveCount(0);
 });
 
+test("param with a schema returns a section", async ({ page }) => {
+	const p = await ProductsPage(page).load();
+	await expect(p.productNamed("Linen Apron").soldOut).toHaveText("Sold out");
+	await expect(p.productNamed("Ceramic Mug").tags).toHaveText(["kitchen", "gift"]);
+	expect(String(p.productNamed("Brass Bookmark").price)).toContain(
+		'ProductsPage.productNamed("Brass Bookmark").price',
+	);
+	const Nested = definePage("/products", {
+		card: param((r, name: string) => r.locator("article.product").filter({ hasText: name }), {
+			tag: param((r, text: string) => r.locator(".tags li").filter({ hasText: text })),
+			list: section(".tags", { items: "li" }),
+		}),
+	});
+	const n = Nested(page);
+	await expect(n.card("Mug").tag("gift")).toHaveCount(1);
+	await expect(n.card("Mug").list.items).toHaveCount(2);
+	expect(String(n.card("Mug").tag("gift"))).toContain('/products.card("Mug").tag("gift")');
+});
+
+test("filter descriptions show their options", async ({ page }) => {
+	const P = definePage(
+		"/products",
+		{ cards: sections("article.product", { price: ".price" }), soldOut: ".sold-out" },
+		{ name: "P" },
+	);
+	const p = await P(page).load();
+	const desc = (options?: Parameters<typeof p.cards.filter>[0]) =>
+		String(p.cards.filter(options).first().price);
+	expect(desc({ hasText: "Mug" })).toContain('P.cards.filter({ hasText: "Mug" })[0].price');
+	expect(desc({ hasNotText: /mug/i, visible: true })).toContain(
+		"P.cards.filter({ hasNotText: /mug/i, visible: true })[0].price",
+	);
+	expect(desc({ has: p.soldOut })).toContain("P.cards.filter({ has: P.soldOut })[0].price");
+	expect(desc({ hasNot: page.locator(".sold-out") })).toContain(
+		"P.cards.filter({ hasNot: locator('.sold-out') })[0].price",
+	);
+	expect(desc({ hasText: undefined })).toContain("P.cards.filter()[0].price");
+	expect(desc()).toContain("P.cards.filter()[0].price");
+	await expect(p.cards.filter({ hasText: "Mug" }).first().price).toHaveText("¥1,800");
+});
+
 test("interacting through nested sections", async ({ page }) => {
 	const p = await ProductsPage(page).load();
 	await p.products.filter({ hasText: "Mug" }).first().addToCart.click();
@@ -73,7 +114,7 @@ test("failures name the element by its path in the definition", async ({ page })
 	expect(error).toContain("ProductsPage.products[1].name");
 	expect(String(p.header.search)).toContain("ProductsPage.header.search");
 	expect(String(p.products.filter({ hasText: "x" }).first().price)).toContain(
-		"ProductsPage.products.filter[0].price",
+		'ProductsPage.products.filter({ hasText: "x" })[0].price',
 	);
 	expect(String(p.productNamed("Mug"))).toContain('ProductsPage.productNamed("Mug")');
 	// Without a name, the URL template is used
@@ -99,7 +140,12 @@ test("URL params, query and isCurrent", async ({ page }) => {
 
 test("load waits for expected elements", async ({ page }) => {
 	const Missing = definePage("/products", { ghost: ".does-not-exist" }, { expected: ["ghost"] });
-	await expect(Missing(page).load({}, { timeout: 300 })).rejects.toThrow(/\/products\.ghost/);
+	const error = await Missing(page)
+		.load({}, { timeout: 300 })
+		.catch((e: Error) => e);
+	expect(String(error)).toMatch(/\/products\.ghost did not become visible after load/);
+	// The Playwright timeout stays attached for traces and debuggers.
+	expect(String((error as Error).cause)).toContain("Timeout 300ms exceeded");
 	const p = await ProductsPage(page).load();
 	await expect(p.products.first()).toBeVisible();
 });
@@ -176,6 +222,8 @@ test("widened schemas with reserved keys fail at runtime", async ({ page }) => {
 	expect(() => definePage("/products", wide)(page)).toThrow(
 		"/products.count: schema key shadows a Locator or page-object member",
 	);
+	const inParam = { a: param((r) => r.locator("a"), wide) };
+	expect(() => definePage("/products", inParam)(page)).toThrow("/products.a.count: schema key");
 });
 
 test("literal colons and trailing slashes in URLs", async ({ page }) => {

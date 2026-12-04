@@ -25,10 +25,14 @@ export type Scope = Pick<
  */
 export type Finder = string | ((root: Scope) => Locator);
 
-/** An element that takes arguments, e.g. "the row named X". Build it with `param()`. */
-export type ParamDef<A extends unknown[]> = {
+/**
+ * An element that takes arguments, e.g. "the row named X". Build it with `param()`.
+ * With a schema, the result is a section: the Locator plus its child elements.
+ */
+export type ParamDef<A extends unknown[], S extends Schema | undefined = undefined> = {
 	readonly kind: "param";
 	readonly find: (root: Scope, ...args: A) => Locator;
+	readonly schema: S;
 };
 
 export type SectionDef<S extends Schema> = {
@@ -47,7 +51,7 @@ export type Entry =
 	| Finder
 	// Argument lists are contravariant, so only `any` admits every ParamDef.
 	// oxlint-disable-next-line typescript/no-explicit-any
-	| ParamDef<any>
+	| ParamDef<any, Schema | undefined>
 	| SectionDef<Schema>
 	| SectionsDef<Schema>;
 
@@ -63,15 +67,19 @@ export type ReservedKey = keyof Locator | PageMember;
 export type Checked<S> = S & {
 	readonly [K in keyof S]: K extends ReservedKey
 		? never
-		: S[K] extends SectionDef<infer T> | SectionsDef<infer T>
+		: S[K] extends
+					| SectionDef<infer T>
+					| SectionsDef<infer T>
+					// oxlint-disable-next-line typescript/no-explicit-any -- see Entry
+					| ParamDef<any, infer T extends Schema>
 			? S[K] & { readonly schema: Checked<T> }
 			: S[K];
 };
 
 type Resolve<E> = E extends Finder
 	? Locator
-	: E extends ParamDef<infer A>
-		? (...args: A) => Locator
+	: E extends ParamDef<infer A, infer T>
+		? (...args: A) => T extends Schema ? Section<T> : Locator
 		: E extends SectionDef<infer T>
 			? Section<T>
 			: E extends SectionsDef<infer T>
@@ -95,7 +103,7 @@ export type Sections<S extends Schema> = Omit<
 		readonly nth: (index: number) => Section<S>;
 		readonly first: () => Section<S>;
 		readonly last: () => Section<S>;
-		readonly filter: (options?: Parameters<Locator["filter"]>[0]) => Sections<S>;
+		readonly filter: (options?: FilterOptions) => Sections<S>;
 		readonly all: () => Promise<Section<S>[]>;
 	};
 
@@ -125,6 +133,10 @@ type ExpectableKey<S extends Schema> = {
 }[keyof S] &
 	string;
 
+/** The page object type of a page definition: `PageObjectOf<typeof ProductsPage>`. */
+export type PageObjectOf<D extends PageDef<Schema>> =
+	D extends PageDef<infer S> ? PageObject<S> : never;
+
 export type PageOptions<S extends Schema> = {
 	/** Prefix for element descriptions in errors and traces. Defaults to the URL template. */
 	readonly name?: string;
@@ -143,9 +155,28 @@ export type PageDef<S extends Schema> = {
 /** Identity helper so a reusable schema keeps its literal type. */
 export const schema = <const S extends Schema>(s: S): S => s;
 
-export const param = <A extends unknown[]>(
-	find: (root: Scope, ...args: A) => Locator,
-): ParamDef<A> => ({ kind: "param", find });
+type Param = {
+	<A extends unknown[]>(find: (root: Scope, ...args: A) => Locator): ParamDef<A>;
+	<A extends unknown[], const S extends Schema>(
+		find: (root: Scope, ...args: A) => Locator,
+		s: Checked<S>,
+	): ParamDef<A, S>;
+};
+
+/**
+ * An element that takes arguments. With a schema, each call returns a section:
+ * `param((r, name: string) => r.getByRole("region", { name }), { title: "h2" })`.
+ */
+export const param: Param = (
+	find: (root: Scope, ...args: unknown[]) => Locator,
+	s?: Schema,
+	// The overloads above give callers the precise type; one implementation serves both.
+	// oxlint-disable-next-line typescript/no-explicit-any
+): ParamDef<any, any> => ({
+	kind: "param",
+	find,
+	schema: s,
+});
 
 export const section = <const S extends Schema>(scope: Finder, s: Checked<S>): SectionDef<S> => ({
 	kind: "section",
@@ -173,14 +204,30 @@ const label = (arg: unknown): string => {
 	}
 };
 
+type FilterOptions = Parameters<Locator["filter"]>[0];
+
+/** Filter options as code: `{ hasText: "Mug", has: ProductsPage.soldOut }`. */
+const filterLabel = (options: FilterOptions = {}): string => {
+	const parts = Object.entries(options)
+		.filter(([, v]) => v !== undefined)
+		// Locators print their describe() name (or selector); strings, RegExps and booleans as code.
+		.map(
+			([k, v]) => `${k}: ${typeof v === "object" && !(v instanceof RegExp) ? String(v) : label(v)}`,
+		);
+	return parts.length ? `{ ${parts.join(", ")} }` : "";
+};
+
 const resolve = (root: Scope, entry: Entry, path: string): unknown => {
 	if (typeof entry === "string" || typeof entry === "function") {
 		return find(root, entry).describe(path);
 	}
 	switch (entry.kind) {
 		case "param":
-			return (...args: unknown[]) =>
-				entry.find(root, ...args).describe(`${path}(${args.map(label).join(", ")})`);
+			return (...args: unknown[]) => {
+				const p = `${path}(${args.map(label).join(", ")})`;
+				const loc = entry.find(root, ...args).describe(p);
+				return entry.schema ? attach(loc, entry.schema, p) : loc;
+			};
 		case "section":
 			return attach(find(root, entry.scope).describe(path), entry.schema, path);
 		case "sections":
@@ -189,8 +236,26 @@ const resolve = (root: Scope, entry: Entry, path: string): unknown => {
 };
 
 /**
- * Wrap a Locator so schema keys resolve to child elements (searched in `scope`, which defaults
- * to the Locator itself); everything else is the Locator.
+ * Per-wrapper state. It is also the Proxy handler: `get` is one shared function, so a wrapper
+ * costs one object, and its cache is created on the first read.
+ */
+type Wrapper = {
+	readonly get: (this: Wrapper, t: Locator, key: PropertyKey, self: unknown) => unknown;
+	readonly s: Schema;
+	readonly path: string;
+	/** Where children are searched: the wrapped Locator, or the Page for a page object. */
+	readonly scope: Scope;
+	/** For a collection: the Locator over all items, before describe(). */
+	readonly base: Locator;
+	/** Extra members (collection methods, load / isCurrent), built on first read. */
+	readonly members: Members;
+	cache: Map<PropertyKey, unknown> | undefined;
+};
+
+type Members = { readonly [key: string]: (w: Wrapper, self: unknown) => unknown };
+
+/**
+ * Wrap a Locator so schema keys resolve to child elements; everything else is the Locator.
  *
  * Locators are immutable, so each child and each bound Locator method is built once per wrapper
  * and reused: repeated access is a Map lookup, and `p.header === p.header`.
@@ -199,39 +264,59 @@ const attach = (
 	target: Locator,
 	s: Schema,
 	path: string,
-	extra: Record<string, unknown> = {},
+	members: Members = NO_MEMBERS,
 	scope: Scope = target,
-): unknown => {
-	const cache = new Map<PropertyKey, unknown>();
-	return new Proxy(target, {
-		get: (t, key) => {
-			if (cache.has(key)) return cache.get(key);
-			let value: unknown;
-			if (typeof key === "string" && Object.hasOwn(extra, key)) value = extra[key];
-			else if (typeof key === "string" && Object.hasOwn(s, key)) {
-				value = resolve(scope, s[key] as Entry, `${path}.${key}`);
-			} else {
-				value = Reflect.get(t, key, t);
-				if (typeof value !== "function") return value;
-				value = value.bind(t);
-			}
-			cache.set(key, value);
-			return value;
-		},
-	});
+	base: Locator = target,
+): unknown =>
+	new Proxy(target, { get: lookup, s, path, scope, base, members, cache: undefined } as Wrapper);
+
+const NO_MEMBERS: Members = {};
+
+// A `function` because the Proxy passes the handler (the Wrapper) as `this`.
+function lookup(this: Wrapper, t: Locator, key: PropertyKey, self: unknown): unknown {
+	const cache = (this.cache ??= new Map());
+	if (cache.has(key)) return cache.get(key);
+	let value: unknown;
+	if (typeof key === "string" && Object.hasOwn(this.members, key)) {
+		value = (this.members[key] as Members[string])(this, self);
+	} else if (typeof key === "string" && Object.hasOwn(this.s, key)) {
+		value = resolve(this.scope, this.s[key] as Entry, `${this.path}.${key}`);
+	} else {
+		value = Reflect.get(t, key, t);
+		if (typeof value !== "function") return value;
+		value = value.bind(t);
+	}
+	cache.set(key, value);
+	return value;
+}
+
+const item = (loc: Locator, s: Schema, path: string) => attach(loc.describe(path), s, path);
+
+const COLLECTION: Members = {
+	nth:
+		({ base, s, path }) =>
+		(i: number) =>
+			item(base.nth(i), s, `${path}[${i}]`),
+	first:
+		({ base, s, path }) =>
+		() =>
+			item(base.first(), s, `${path}[0]`),
+	last:
+		({ base, s, path }) =>
+		() =>
+			item(base.last(), s, `${path}[-1]`),
+	filter:
+		({ base, s, path }) =>
+		(options?: FilterOptions) =>
+			collection(base.filter(options), s, `${path}.filter(${filterLabel(options)})`),
+	all:
+		({ base, s, path }) =>
+		async () =>
+			(await base.all()).map((loc, i) => item(loc, s, `${path}[${i}]`)),
 };
 
-const collection = (all: Locator, s: Schema, path: string): unknown => {
-	const item = (loc: Locator, itemPath: string) => attach(loc.describe(itemPath), s, itemPath);
-	return attach(all.describe(path), s, path, {
-		nth: (i: number) => item(all.nth(i), `${path}[${i}]`),
-		first: () => item(all.first(), `${path}[0]`),
-		last: () => item(all.last(), `${path}[-1]`),
-		filter: (options?: Parameters<Locator["filter"]>[0]) =>
-			collection(all.filter(options), s, `${path}.filter`),
-		all: async () => (await all.all()).map((loc, i) => item(loc, `${path}[${i}]`)),
-	});
-};
+const collection = (all: Locator, s: Schema, path: string): unknown =>
+	attach(all.describe(path), s, path, COLLECTION, undefined, all);
 
 /** `:name` right after a `/` is a URL param; other colons (`/wiki/Special:Search`) are literal. */
 const PARAM = /(?<=\/):([A-Za-z_]\w*)/g;
@@ -303,7 +388,7 @@ const assertNoReserved = (s: Schema, probe: Locator, path: string): void => {
 		if (key === "load" || key === "isCurrent" || key === "then" || key in probe) {
 			throw new Error(`${path}.${key}: schema key shadows a Locator or page-object member`);
 		}
-		if (typeof entry === "object" && entry.kind !== "param") {
+		if (typeof entry === "object" && entry.schema) {
 			assertNoReserved(entry.schema, probe, `${path}.${key}`);
 		}
 	}
@@ -328,34 +413,32 @@ export const definePage = <const S extends Schema>(
 		assertNoReserved(s, root, name);
 		check = () => {};
 	};
+	// Built once per definition; each page object reads its Page through the root Locator.
+	const members: Members = {
+		load:
+			(_, self) =>
+			async (
+				params?: Record<string, string | number>,
+				loadOptions: LoadOptions = {},
+			): Promise<PageObject<S>> => {
+				const po = self as PageObject<S>;
+				await po.page().goto(buildUrl(url, params, loadOptions.query));
+				for (const key of options.expected ?? []) {
+					try {
+						// first(): a collection matches many elements, and waitFor is strict
+						await (po[key] as Locator).first().waitFor({ timeout: loadOptions.timeout });
+					} catch (cause) {
+						throw new Error(`${name}.${key} did not become visible after load`, { cause });
+					}
+				}
+				return po;
+			},
+		isCurrent: (_, self) => () => pattern.test((self as Locator).page().url()),
+	};
 	const def = (pwPage: Page): PageObject<S> => {
 		const root = pwPage.locator(":root");
 		check(root);
-		const po = attach(
-			root.describe(name),
-			s,
-			name,
-			{
-				load: async (
-					params?: Record<string, string | number>,
-					loadOptions: LoadOptions = {},
-				): Promise<PageObject<S>> => {
-					await pwPage.goto(buildUrl(url, params, loadOptions.query));
-					for (const key of options.expected ?? []) {
-						try {
-							// first(): a collection matches many elements, and waitFor is strict
-							await (po[key] as Locator).first().waitFor({ timeout: loadOptions.timeout });
-						} catch (cause) {
-							throw new Error(`${name}.${key} did not become visible after load`, { cause });
-						}
-					}
-					return po;
-				},
-				isCurrent: () => pattern.test(pwPage.url()),
-			},
-			pwPage,
-		) as PageObject<S>;
-		return po;
+		return attach(root.describe(name), s, name, members, pwPage) as PageObject<S>;
 	};
 	return Object.assign(def, { url, schema: s as S, pattern });
 };

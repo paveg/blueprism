@@ -85,23 +85,31 @@ const sections: <S extends Schema>(scope: Finder, schema: S) => SectionsDef<S>;
 
 Resolves to a Locator over every item, with these differences from a plain Locator:
 
-| Member             | Returns                                                           |
-| ------------------ | ----------------------------------------------------------------- |
-| `.<child>`         | that child in every item                                          |
-| `.nth(i)`          | `Section<S>`: one item, described as `<path>[i]`                  |
-| `.first()`         | `Section<S>`, described as `<path>[0]`                            |
-| `.last()`          | `Section<S>`, described as `<path>[-1]`                           |
-| `.filter(options)` | `Sections<S>`: the filtered collection, described `<path>.filter` |
-| `.all()`           | `Promise<Section<S>[]>`                                           |
+| Member             | Returns                                                                               |
+| ------------------ | ------------------------------------------------------------------------------------- |
+| `.<child>`         | that child in every item                                                              |
+| `.nth(i)`          | `Section<S>`: one item, described as `<path>[i]`                                      |
+| `.first()`         | `Section<S>`, described as `<path>[0]`                                                |
+| `.last()`          | `Section<S>`, described as `<path>[-1]`                                               |
+| `.filter(options)` | `Sections<S>`: the filtered collection, described `<path>.filter({ hasText: "Mug" })` |
+| `.all()`           | `Promise<Section<S>[]>`                                                               |
 
-## `param(find)`
+## `param(find, schema?)`
 
 ```ts
-const param: <A extends unknown[]>(find: (root: Scope, ...args: A) => Locator) => ParamDef<A>;
+const param: {
+	<A extends unknown[]>(find: (root: Scope, ...args: A) => Locator): ParamDef<A>;
+	<A extends unknown[], S extends Schema>(
+		find: (root: Scope, ...args: A) => Locator,
+		schema: S,
+	): ParamDef<A, S>;
+};
 ```
 
-Resolves to a function `(...args: A) => Locator`. The returned Locator is described with its
-arguments, for example `Page.row("alice", 2)`.
+Without a schema, resolves to a function `(...args: A) => Locator`. With one, to
+`(...args: A) => Section<S>`: the Locator with its child elements, as `section` gives. The
+returned Locator is described with its arguments, for example `Page.row("alice", 2)`, and its
+children continue the path: `Page.card("Mug").price`.
 
 ## `schema(object)`
 
@@ -112,11 +120,21 @@ const schema: <S extends Schema>(s: S) => S;
 Returns its argument unchanged. It exists so a schema declared on its own keeps literal types and
 can be shared by several sections and pages.
 
+## `PageObjectOf<typeof Definition>`
+
+```ts
+type PageObjectOf<D extends PageDef<Schema>> = D extends PageDef<infer S> ? PageObject<S> : never;
+```
+
+The page object type of a definition, for typing helpers and fixtures. Index into it for a
+section's type: `PageObjectOf<typeof ProductsPage>["header"]`. Type only; nothing at runtime.
+
 ## Identity and caching
 
 Locators are immutable, so each page object builds a child the first time you read it and returns
 the same object afterwards: `p.header === p.header`. Each call to the definition, and each
-`nth` / `first` / `last` / `filter` / `all` call, builds fresh objects.
+`nth` / `first` / `last` / `filter` / `all` call, and each call of a `param` element, builds fresh
+objects.
 
 ## Reserved keys
 

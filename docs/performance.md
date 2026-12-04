@@ -9,20 +9,24 @@ the same protocol messages as a click on the hand-written Locator.
 `pnpm bench` measures the client-side cost. One run on a 4-core cloud container (Node 22, median of
 7 rounds of 20,000 iterations):
 
-| Operation                                   | blueprism | hand-written Locator |
-| ------------------------------------------- | --------: | -------------------: |
-| create a page object                        |    0.9 µs |                    — |
-| `ProductsPage(page).heading`                |    1.4 µs |               0.3 µs |
-| `ProductsPage(page).header.search`          |    2.1 µs |               0.5 µs |
-| `ProductsPage(page).products.nth(1).price`  |    3.8 µs |               0.3 µs |
-| 10 reads of `p.header.search` on one object |    2.8 µs |                    — |
-| one `isVisible()` round trip to the browser |  1,590 µs |             1,590 µs |
+| Operation                                                              | blueprism | hand-written Locator |
+| ---------------------------------------------------------------------- | --------: | -------------------: |
+| create a page object                                                   |   0.15 µs |                    — |
+| `ProductsPage(page).heading`                                           |    0.5 µs |               0.2 µs |
+| `ProductsPage(page).header.search`                                     |    1.1 µs |               0.4 µs |
+| `ProductsPage(page).products.nth(1).price`                             |    1.0 µs |               0.2 µs |
+| `ProductsPage(page).productNamed("Mug").price`                         |    1.1 µs |               0.5 µs |
+| `ProductsPage(page).products.filter({ hasText: "Mug" }).first().price` |    2.5 µs |                    — |
+| 10 reads of `p.header.search` on one object                            |    1.5 µs |                    — |
+| one `isVisible()` round trip to the browser                            |  1,110 µs |             1,110 µs |
 
-The extra microseconds are about 0.1% to 0.25% of a single browser round trip, and a test does many
+The extra microseconds are about 0.1% of a single browser round trip, and a test does many
 round trips. The DSL cost does not show up in test run time.
 
 How it stays small:
 
+- A wrapper is one Proxy whose handler holds its state; the handler's `get` and the collection and
+  page-object methods are shared functions, and the read cache is created on first read.
 - Each page object resolves a child once and then returns the same object, so repeated reads are a
   map lookup (`p.header === p.header`).
 - The check that schema keys do not shadow Locator members runs once per definition, not once per

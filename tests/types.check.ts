@@ -2,6 +2,7 @@
 import type { Locator, Page } from "playwright-core";
 import { ProductPage, ProductsPage } from "../examples/pages.js";
 import { definePage, param, section, sections } from "../src/index.js";
+import type { PageObjectOf } from "../src/index.js";
 
 declare const pwPage: Page;
 const p = ProductsPage(pwPage);
@@ -49,3 +50,17 @@ definePage("/x", { a: ".a" }, { expected: ["b"] });
 definePage("/x", { then: ".t" });
 // @ts-expect-error param elements cannot be expected (they need arguments)
 definePage("/x", { a: param((r, n: string) => r.getByText(n)) }, { expected: ["a"] });
+
+// A param with a schema returns a section: the Locator plus its children.
+export const namedPrice: Locator = p.productNamed("Mug").price;
+// @ts-expect-error unknown element inside a param section
+void p.productNamed("Mug").title;
+// @ts-expect-error clashes inside param schemas are rejected too
+definePage("/x", { a: param((r, n: string) => r.getByText(n), { count: ".c" }) });
+
+// PageObjectOf names the page object type for helpers.
+type ProductsObject = PageObjectOf<typeof ProductsPage>;
+export const typed: ProductsObject = p;
+export const typedSection: Locator = ((h: ProductsObject["header"]) => h.search)(p.header);
+// @ts-expect-error PageObjectOf takes a page definition, not a page object
+export type NotADef = PageObjectOf<ProductsObject>;
