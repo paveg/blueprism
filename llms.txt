@@ -1,0 +1,36 @@
+# blueprism
+
+> blueprism is a thin page-object DSL for Playwright, written in TypeScript and MIT licensed. You declare a page's structure once (elements, nested sections, repeated sections, URL) as plain objects, and every element, section, collection and page object you get back is a Playwright `Locator`. There is no wrapper API: anything you can do with a Locator, you do directly.
+
+Install with `npm install -D blueprism` (needs Playwright 1.53+ and Node.js 22+). Exports: `definePage`, `section`, `sections`, `param`, `schema`.
+
+Key facts:
+
+- A finder is a string (passed to `root.locator`) or a function `(root) => Locator`. Top-level `root` is the Page; inside a section it is the section's Locator.
+- `section(scope, schema)` resolves to the scope Locator with children as properties.
+- `sections(scope, schema)` resolves to a Locator over every item; `.child` matches that child in every item; `nth`, `first`, `last`, `filter` and `all` return items that keep their children.
+- `param((root, ...args) => Locator)` resolves to a function element: `p.rowFor("alice")`.
+- `definePage(url, schema, { name, expected })` returns a definition; `Definition(page)` returns the page object (the `:root` Locator) with `load(params?, { query?, timeout? })` and `isCurrent()`. `Definition.pattern` is a RegExp for `expect(page).toHaveURL()`.
+- `:id` in a URL template is a parameter filled by `load({ id })`.
+- Every Locator is described by its path (`ProductsPage.products[1].name`), so errors name the element.
+- Multi-step flows are plain functions that take a page object; blueprism has no action methods by design.
+- Schema keys may not shadow Locator members (`filter`, `count`, ...) or `load`, `isCurrent`, `then`.
+
+## Docs
+
+- [README](https://raw.githubusercontent.com/paveg/blueprism/main/README.md): Overview, install, quick start, building blocks
+- [Guide](https://raw.githubusercontent.com/paveg/blueprism/main/docs/guide.md): Elements, sections, collections, params, pages and URLs, errors, type checks, scraping
+- [API reference](https://raw.githubusercontent.com/paveg/blueprism/main/docs/api.md): Every export with its types and behavior
+- [Recipes](https://raw.githubusercontent.com/paveg/blueprism/main/docs/recipes.md): Flows, fixtures, tables, iframes, shared layout
+- [Performance and testing](https://raw.githubusercontent.com/paveg/blueprism/main/docs/performance.md): DSL overhead, benchmark, mutation testing
+
+## Examples
+
+- [examples/pages.ts](https://raw.githubusercontent.com/paveg/blueprism/main/examples/pages.ts): Page definitions for the fixture shop
+- [examples/scrape.ts](https://raw.githubusercontent.com/paveg/blueprism/main/examples/scrape.ts): Scraping with the same definitions
+
+## Optional
+
+- [Website](https://paveg.github.io/blueprism/): Landing page
+- [llms-full.txt](https://paveg.github.io/blueprism/llms-full.txt): README and every docs page in one file
+- [Source](https://github.com/paveg/blueprism): Repository

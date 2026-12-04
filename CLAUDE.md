@@ -13,6 +13,11 @@ Thin SitePrism-style page-object DSL for Playwright. Core is src/index.ts only.
 - New API surface needs a clear reason and a type-level test in tests/types.check.ts.
 - `playwright-core` is a type-only peer dependency; the library has no runtime dependencies.
 
+## Docs
+
+User docs: README.md, docs/{guide,api,recipes,performance}.md, llms.txt, site/. Snippets in docs/recipes.md
+are run by tests/recipes.spec.ts; keep them in sync. Update docs/api.md for any API change.
+
 ## Commands
 
 - pnpm test — Playwright specs (tests/*.spec.ts) against fixtures/server.ts
@@ -20,6 +25,7 @@ Thin SitePrism-style page-object DSL for Playwright. Core is src/index.ts only.
 - pnpm lint / pnpm lint:fix — oxlint + oxfmt (tabs, double quotes, semicolons, 100 cols)
 - pnpm build — tsdown, ESM + CJS
 - pnpm scrape — examples/scrape.ts
+- site/build.sh — assembles the Pages site (site/index.html, llms.txt, llms-full.txt from README + docs/) into _site/
 - pnpm mutation — Stryker mutation testing of src/index.ts with the Playwright suite (~3-4 min; CI breaks below 95%)
 - pnpm bench — micro-benchmark of DSL overhead vs hand-written Locators (bench/locators.ts)
 

@@ -1,0 +1,651 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>blueprism: page objects for Playwright, declared as data</title>
+		<meta
+			name="description"
+			content="blueprism is a thin page-object DSL for Playwright. Describe a page once as plain objects and get Playwright Locators back, named after where they live. TypeScript, MIT, no runtime dependencies."
+		/>
+		<link rel="canonical" href="https://paveg.github.io/blueprism/" />
+		<meta property="og:type" content="website" />
+		<meta property="og:title" content="blueprism: page objects for Playwright, declared as data" />
+		<meta
+			property="og:description"
+			content="Describe a page once. Get plain Playwright Locators back, named after where they live."
+		/>
+		<meta property="og:url" content="https://paveg.github.io/blueprism/" />
+		<meta name="twitter:card" content="summary" />
+		<meta name="theme-color" content="#0b2545" />
+		<link rel="alternate" type="text/plain" title="llms.txt" href="llms.txt" />
+		<link
+			rel="icon"
+			href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b2545'/%3E%3Cpath d='M9 23 16 8l7 15z' fill='none' stroke='%237dd3fc' stroke-width='2.2' stroke-linejoin='round'/%3E%3Cpath d='M16 8v15' stroke='%23f0abfc' stroke-width='1.6'/%3E%3C/svg%3E"
+		/>
+		<link rel="preconnect" href="https://fonts.googleapis.com" />
+		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+		<link
+			href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"
+			rel="stylesheet"
+		/>
+		<script type="application/ld+json">
+			{
+				"@context": "https://schema.org",
+				"@type": "SoftwareSourceCode",
+				"name": "blueprism",
+				"description": "Thin page-object DSL for Playwright: declare page structure once, get plain Locators back.",
+				"license": "https://opensource.org/licenses/MIT",
+				"codeRepository": "https://github.com/paveg/blueprism",
+				"programmingLanguage": "TypeScript"
+			}
+		</script>
+		<style>
+			:root {
+				--bg: #0b2545;
+				--bg2: #0e2d52;
+				--panel: #0a1f3b;
+				--line: rgba(125, 211, 252, 0.18);
+				--grid: rgba(125, 211, 252, 0.07);
+				--text: #e6f1ff;
+				--muted: #a9c1de;
+				--dim: #7a95b8;
+				--cyan: #7dd3fc;
+				--pink: #f0abfc;
+				--amber: #fcd34d;
+				--green: #86efac;
+				--mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+				--sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+				--max: 1080px;
+			}
+			* {
+				box-sizing: border-box;
+			}
+			html {
+				scroll-behavior: smooth;
+			}
+			body {
+				margin: 0;
+				color: var(--text);
+				font: 17px/1.65 var(--sans);
+				-webkit-font-smoothing: antialiased;
+				background-color: var(--bg);
+				background-image:
+					linear-gradient(var(--grid) 1px, transparent 1px),
+					linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+				background-size: 24px 24px;
+			}
+			a {
+				color: var(--cyan);
+				text-decoration: none;
+			}
+			a:hover {
+				text-decoration: underline;
+			}
+			code,
+			pre {
+				font-family: var(--mono);
+			}
+			code {
+				font-size: 0.88em;
+				background: rgba(125, 211, 252, 0.1);
+				padding: 0.1em 0.35em;
+				border-radius: 4px;
+			}
+			.wrap {
+				max-width: var(--max);
+				margin: 0 auto;
+				padding: 0 16px;
+			}
+			.top {
+				position: sticky;
+				top: 0;
+				z-index: 5;
+				background: rgba(11, 37, 69, 0.88);
+				backdrop-filter: blur(8px);
+				border-bottom: 1px solid var(--line);
+			}
+			.top .wrap {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				height: 56px;
+			}
+			.brand {
+				font: 600 18px var(--mono);
+				color: var(--text);
+				display: flex;
+				align-items: center;
+				gap: 8px;
+			}
+			.brand svg {
+				width: 22px;
+				height: 22px;
+			}
+			.top nav {
+				display: flex;
+				gap: 20px;
+				font-size: 15px;
+			}
+			.top nav a {
+				color: var(--muted);
+			}
+			.hero {
+				padding: 72px 0 40px;
+			}
+			.eyebrow {
+				font: 500 13px var(--mono);
+				color: var(--pink);
+				letter-spacing: 0.08em;
+				text-transform: uppercase;
+			}
+			h1 {
+				font-size: clamp(36px, 6vw, 60px);
+				line-height: 1.08;
+				margin: 14px 0 18px;
+				letter-spacing: -0.02em;
+			}
+			h1 em {
+				font-style: normal;
+				color: var(--cyan);
+			}
+			.lede {
+				font-size: 19px;
+				color: var(--muted);
+				max-width: 680px;
+				margin: 0 0 28px;
+			}
+			.cmd {
+				display: inline-flex;
+				align-items: center;
+				gap: 12px;
+				background: var(--panel);
+				border: 1px solid var(--line);
+				border-radius: 10px;
+				padding: 10px 10px 10px 16px;
+				max-width: 100%;
+			}
+			.cmd pre {
+				margin: 0;
+				overflow-x: auto;
+				font-size: 15px;
+			}
+			.cmd pre::before {
+				content: "$ ";
+				color: var(--dim);
+			}
+			button.copy {
+				font: 500 13px var(--sans);
+				color: var(--bg);
+				background: var(--cyan);
+				border: 0;
+				border-radius: 6px;
+				padding: 6px 12px;
+				cursor: pointer;
+				flex-shrink: 0;
+			}
+			.note {
+				color: var(--dim);
+				font-size: 14px;
+				margin-top: 10px;
+			}
+			.split {
+				display: grid;
+				grid-template-columns: 1fr 1fr;
+				gap: 20px;
+				margin-top: 44px;
+			}
+			.panel {
+				background: var(--panel);
+				border: 1px solid var(--line);
+				border-radius: 12px;
+				overflow: hidden;
+				min-width: 0;
+			}
+			.panel .label {
+				font: 500 12px var(--mono);
+				color: var(--dim);
+				padding: 10px 16px;
+				border-bottom: 1px dashed var(--line);
+				display: flex;
+				justify-content: space-between;
+			}
+			.panel pre {
+				margin: 0;
+				padding: 16px;
+				overflow-x: auto;
+				font-size: 13.5px;
+				line-height: 1.6;
+				tab-size: 2;
+			}
+			.k {
+				color: var(--pink);
+			}
+			.s {
+				color: var(--green);
+			}
+			.f {
+				color: var(--cyan);
+			}
+			.c {
+				color: var(--dim);
+			}
+			.n {
+				color: var(--amber);
+			}
+			.err {
+				border-color: rgba(252, 165, 165, 0.35);
+			}
+			.err pre {
+				color: #fecaca;
+			}
+			section {
+				padding: 64px 0 8px;
+			}
+			.kicker {
+				font: 500 13px var(--mono);
+				color: var(--pink);
+				text-transform: uppercase;
+				letter-spacing: 0.08em;
+			}
+			h2 {
+				font-size: clamp(26px, 4vw, 36px);
+				line-height: 1.2;
+				margin: 8px 0 14px;
+				letter-spacing: -0.01em;
+			}
+			.sub {
+				color: var(--muted);
+				max-width: 720px;
+				margin: 0 0 24px;
+			}
+			.cards {
+				display: grid;
+				grid-template-columns: repeat(3, 1fr);
+				gap: 16px;
+			}
+			.card {
+				background: var(--panel);
+				border: 1px solid var(--line);
+				border-radius: 12px;
+				padding: 20px;
+			}
+			.card .tag {
+				font: 500 12px var(--mono);
+				color: var(--cyan);
+			}
+			.card h3 {
+				margin: 8px 0 6px;
+				font-size: 18px;
+			}
+			.card p {
+				margin: 0;
+				color: var(--muted);
+				font-size: 15px;
+			}
+			table {
+				width: 100%;
+				border-collapse: collapse;
+				font-size: 15px;
+			}
+			th,
+			td {
+				text-align: left;
+				padding: 10px 12px;
+				border-bottom: 1px solid var(--line);
+				vertical-align: top;
+			}
+			th {
+				font: 500 12px var(--mono);
+				color: var(--dim);
+				text-transform: uppercase;
+				letter-spacing: 0.06em;
+			}
+			td code {
+				white-space: nowrap;
+			}
+			.tablewrap {
+				overflow-x: auto;
+				background: var(--panel);
+				border: 1px solid var(--line);
+				border-radius: 12px;
+			}
+			.stats {
+				display: grid;
+				grid-template-columns: repeat(4, 1fr);
+				gap: 16px;
+				margin-top: 8px;
+			}
+			.stats div {
+				border-left: 2px solid var(--cyan);
+				padding: 4px 14px;
+			}
+			.stats b {
+				display: block;
+				font: 600 24px var(--mono);
+			}
+			.stats span {
+				color: var(--muted);
+				font-size: 14px;
+			}
+			.docs {
+				display: grid;
+				grid-template-columns: repeat(4, 1fr);
+				gap: 12px;
+			}
+			.docs a {
+				display: block;
+				background: var(--panel);
+				border: 1px solid var(--line);
+				border-radius: 10px;
+				padding: 16px;
+				color: var(--text);
+				font-weight: 600;
+			}
+			.docs a span {
+				display: block;
+				font-weight: 400;
+				color: var(--muted);
+				font-size: 14px;
+				margin-top: 4px;
+			}
+			.docs a:hover {
+				border-color: var(--cyan);
+				text-decoration: none;
+			}
+			footer {
+				margin-top: 72px;
+				border-top: 1px solid var(--line);
+				padding: 24px 0 40px;
+				color: var(--dim);
+				font-size: 14px;
+			}
+			footer .wrap {
+				display: flex;
+				justify-content: space-between;
+				gap: 12px;
+				flex-wrap: wrap;
+			}
+			@media (max-width: 860px) {
+				.split,
+				.cards {
+					grid-template-columns: 1fr;
+				}
+				.stats,
+				.docs {
+					grid-template-columns: 1fr 1fr;
+				}
+				.hide-sm {
+					display: none;
+				}
+				.hero {
+					padding-top: 48px;
+				}
+				td code {
+					white-space: normal;
+					word-break: break-word;
+				}
+				th,
+				td {
+					padding: 10px 8px;
+					font-size: 14px;
+				}
+				.panel .label span:last-child {
+					display: none;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<header class="top">
+			<div class="wrap">
+				<a class="brand" href="#"
+					><svg viewBox="0 0 32 32" aria-hidden="true">
+						<path
+							d="M9 23 16 8l7 15z"
+							fill="none"
+							stroke="#7dd3fc"
+							stroke-width="2.2"
+							stroke-linejoin="round"
+						/>
+						<path d="M16 8v15" stroke="#f0abfc" stroke-width="1.6" /></svg
+					>blueprism</a
+				>
+				<nav>
+					<a class="hide-sm" href="#why">Why</a>
+					<a class="hide-sm" href="#blocks">Building blocks</a>
+					<a href="#docs">Docs</a>
+					<a href="https://github.com/paveg/blueprism">GitHub</a>
+				</nav>
+			</div>
+		</header>
+
+		<main>
+			<div class="hero">
+				<div class="wrap">
+					<span class="eyebrow">Playwright · TypeScript · MIT</span>
+					<h1>Page objects,<br />declared as <em>data</em>.</h1>
+					<p class="lede">
+						Describe a page once. Every element, section and collection you get back is a plain
+						Playwright <code>Locator</code>, named after where it lives. Nothing new to learn.
+					</p>
+					<div class="cmd">
+						<pre id="cmd">npm install -D blueprism</pre>
+						<button class="copy" data-copy="cmd">Copy</button>
+					</div>
+					<p class="note">
+						Needs Playwright 1.53+ and Node.js 22+. Not on npm yet: the first release is being
+						prepared.
+					</p>
+
+					<div class="split">
+						<div class="panel">
+							<div class="label"><span>pages.ts</span><span>describe</span></div>
+							<pre><span class="k">export const</span> ProductsPage = <span class="f">definePage</span>(<span class="s">"/products"</span>, {
+  header: <span class="f">section</span>(<span class="s">".site-header"</span>, {
+    search: (r) =&gt; r.<span class="f">getByRole</span>(<span class="s">"searchbox"</span>),
+  }),
+  products: <span class="f">sections</span>(<span class="s">"article.product"</span>, {
+    name: (r) =&gt; r.<span class="f">getByRole</span>(<span class="s">"heading"</span>),
+    price: <span class="s">".price"</span>,
+    addToCart: (r) =&gt;
+      r.<span class="f">getByRole</span>(<span class="s">"button"</span>, { name: <span class="s">"Add to cart"</span> }),
+  }),
+});</pre>
+						</div>
+						<div class="panel">
+							<div class="label"><span>shop.spec.ts</span><span>use</span></div>
+							<pre><span class="k">const</span> p = <span class="k">await</span> <span class="f">ProductsPage</span>(page).<span class="f">load</span>();
+
+<span class="k">await</span> p.header.search.<span class="f">fill</span>(<span class="s">"mug"</span>);
+<span class="k">await</span> <span class="f">expect</span>(p.products).<span class="f">toHaveCount</span>(<span class="n">3</span>);
+<span class="k">await</span> p.products
+  .<span class="f">filter</span>({ hasText: <span class="s">"Mug"</span> })
+  .<span class="f">first</span>()
+  .addToCart.<span class="f">click</span>();
+
+<span class="c">// Every value above is a Playwright Locator.</span>
+<span class="k">await</span> <span class="f">expect</span>(p.products.name).<span class="f">toHaveText</span>([
+  <span class="s">"Ceramic Mug"</span>, <span class="s">"Linen Apron"</span>, <span class="s">"Brass Bookmark"</span>,
+]);</pre>
+						</div>
+					</div>
+					<div class="panel err" style="margin-top: 20px">
+						<div class="label">
+							<span>when it fails</span><span>the error names the element</span>
+						</div>
+						<pre>
+Error: expect(locator).toHaveText(expected) failed
+
+Locator:  ProductsPage.products[1].name</pre>
+					</div>
+				</div>
+			</div>
+
+			<div class="wrap">
+				<div class="stats">
+					<div><b>5</b><span>functions to learn</span></div>
+					<div><b>~2.5 kB</b><span>gzipped, no dependencies</span></div>
+					<div><b>100%</b><span>mutation score</span></div>
+					<div><b>~0.1%</b><span>of one browser round trip</span></div>
+				</div>
+
+				<section id="why">
+					<div class="kicker">Why blueprism</div>
+					<h2>The structure is yours. The API is Playwright's.</h2>
+					<p class="sub">
+						A page object usually records where things are and wraps what you do with them.
+						Playwright's Locator already does the second job well, so blueprism only does the first.
+					</p>
+					<div class="cards">
+						<div class="card">
+							<span class="tag">Locator</span>
+							<h3>Nothing new to learn</h3>
+							<p>
+								<code>click</code>, <code>fill</code>, <code>expect</code>, <code>filter</code>,
+								<code>and</code>: everything you get back is a Locator, used the way you already
+								know.
+							</p>
+						</div>
+						<div class="card">
+							<span class="tag">describe()</span>
+							<h3>Failures say where</h3>
+							<p>
+								Errors, traces and UI mode show <code>ProductsPage.header.search</code>, not a CSS
+								selector you have to trace back.
+							</p>
+						</div>
+						<div class="card">
+							<span class="tag">types</span>
+							<h3>Typos fail to compile</h3>
+							<p>
+								Unknown elements, wrong <code>param</code> arguments and keys that would shadow a
+								Locator method are type errors.
+							</p>
+						</div>
+						<div class="card">
+							<span class="tag">data</span>
+							<h3>One map of the site</h3>
+							<p>
+								Definitions are plain objects. People and AI agents read <code>pages.ts</code> and
+								know the page without opening the DOM.
+							</p>
+						</div>
+						<div class="card">
+							<span class="tag">scraping</span>
+							<h3>Tests and scripts</h3>
+							<p>
+								The same definitions work in <code>@playwright/test</code> specs and in plain
+								<code>playwright</code> scripts.
+							</p>
+						</div>
+						<div class="card">
+							<span class="tag">no classes</span>
+							<h3>Flows are functions</h3>
+							<p>No base page to extend. A login flow is a function that takes a page object.</p>
+						</div>
+					</div>
+				</section>
+
+				<section id="blocks">
+					<div class="kicker">Building blocks</div>
+					<h2>Five functions. That is the whole API.</h2>
+					<div class="tablewrap">
+						<table>
+							<thead>
+								<tr>
+									<th>You write</th>
+									<th>You get</th>
+								</tr>
+							</thead>
+							<tbody>
+								<tr>
+									<td><code>".price"</code> or <code>(r) =&gt; r.getBy…()</code></td>
+									<td>a Locator searched inside its parent</td>
+								</tr>
+								<tr>
+									<td><code>section(scope, schema)</code></td>
+									<td>the scope Locator, with its children as properties</td>
+								</tr>
+								<tr>
+									<td><code>sections(scope, schema)</code></td>
+									<td>
+										a Locator over every item; <code>nth</code>, <code>first</code>,
+										<code>last</code>, <code>filter</code> and <code>all</code> keep the children
+									</td>
+								</tr>
+								<tr>
+									<td><code>param((r, name) =&gt; …)</code></td>
+									<td>a function element: <code>p.productNamed("Mug")</code></td>
+								</tr>
+								<tr>
+									<td><code>schema({ … })</code></td>
+									<td>the same object, typed for reuse</td>
+								</tr>
+								<tr>
+									<td><code>definePage(url, schema, options)</code></td>
+									<td>
+										call it with a Page: the <code>:root</code> Locator plus <code>load()</code>,
+										<code>isCurrent()</code> and a URL <code>pattern</code>
+									</td>
+								</tr>
+							</tbody>
+						</table>
+					</div>
+				</section>
+
+				<section id="docs">
+					<div class="kicker">Documentation</div>
+					<h2>Read more</h2>
+					<div class="docs">
+						<a href="https://github.com/paveg/blueprism/blob/main/docs/guide.md"
+							>Guide<span>Each building block, step by step</span></a
+						>
+						<a href="https://github.com/paveg/blueprism/blob/main/docs/api.md"
+							>API reference<span>Every export and its types</span></a
+						>
+						<a href="https://github.com/paveg/blueprism/blob/main/docs/recipes.md"
+							>Recipes<span>Flows, fixtures, tables, iframes</span></a
+						>
+						<a href="https://github.com/paveg/blueprism/blob/main/docs/performance.md"
+							>Performance and testing<span>Benchmark and mutation testing</span></a
+						>
+					</div>
+				</section>
+			</div>
+		</main>
+
+		<footer>
+			<div class="wrap">
+				<span
+					>blueprism is MIT licensed and inspired by
+					<a href="https://github.com/site-prism/site_prism">SitePrism</a>. Made by
+					<a href="https://github.com/paveg">paveg</a>.</span
+				>
+				<span
+					><a href="https://github.com/paveg/blueprism">GitHub</a> ·
+					<a href="llms.txt">llms.txt</a> · <a href="llms-full.txt">llms-full.txt</a></span
+				>
+			</div>
+		</footer>
+
+		<script>
+			(() => {
+				document.querySelectorAll(".copy").forEach((btn) =>
+					btn.addEventListener("click", async () => {
+						const text = document.getElementById(btn.dataset.copy).textContent;
+						try {
+							await navigator.clipboard.writeText(text);
+							btn.textContent = "Copied";
+						} catch {
+							btn.textContent = "Copy failed";
+						}
+						setTimeout(() => {
+							btn.textContent = "Copy";
+						}, 1500);
+					}),
+				);
+			})();
+		</script>
+	</body>
+</html>

@@ -7,3 +7,4 @@ playwright-report/
 .claude/settings.local.json
 .stryker-tmp/
 reports/
+_site/
