@@ -123,6 +123,22 @@ await p.productNamed("Linen Apron").click();
 
 The arguments are typed, and they appear in the description: `ProductsPage.productNamed("Linen Apron")`.
 
+Give `param` a schema, as you would give `section`, when you reach inside the element you picked:
+
+```ts
+productNamed: param(
+	(r, name: string) => r.locator("article.product").filter({ hasText: name }),
+	ProductCard,
+),
+```
+
+```ts
+await expect(p.productNamed("Linen Apron").soldOut).toHaveText("Sold out");
+```
+
+The result is a section: still a Locator, with the children of its schema. The description
+continues the path: `ProductsPage.productNamed("Linen Apron").soldOut`.
+
 ## Pages, URLs and loading
 
 `definePage(url, schema, options?)` returns a definition. Call it with a Playwright `Page` to get
@@ -184,8 +200,9 @@ Error: expect(locator).toHaveText(expected) failed
 Locator:  ProductsPage.products[1].name
 ```
 
-Collection items show their position (`[0]`, `[-1]` for `last()`, `.filter[0]` after a filter),
-and `param` elements show their arguments.
+Collection items show their position (`[0]`, `[-1]` for `last()`), filters show their options
+(`ProductsPage.products.filter({ hasText: "Mug" })[0]`, with `has` / `hasNot` Locators by their own
+description, such as `{ has: ProductsPage.soldOut }`), and `param` elements show their arguments.
 
 ## What the type checker catches
 

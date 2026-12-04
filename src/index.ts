@@ -25,10 +25,14 @@ export type Scope = Pick<
  */
 export type Finder = string | ((root: Scope) => Locator);
 
-/** An element that takes arguments, e.g. "the row named X". Build it with `param()`. */
-export type ParamDef<A extends unknown[]> = {
+/**
+ * An element that takes arguments, e.g. "the row named X". Build it with `param()`.
+ * With a schema, the result is a section: the Locator plus its child elements.
+ */
+export type ParamDef<A extends unknown[], S extends Schema | undefined = undefined> = {
 	readonly kind: "param";
 	readonly find: (root: Scope, ...args: A) => Locator;
+	readonly schema: S;
 };
 
 export type SectionDef<S extends Schema> = {
@@ -47,7 +51,7 @@ export type Entry =
 	| Finder
 	// Argument lists are contravariant, so only `any` admits every ParamDef.
 	// oxlint-disable-next-line typescript/no-explicit-any
-	| ParamDef<any>
+	| ParamDef<any, Schema | undefined>
 	| SectionDef<Schema>
 	| SectionsDef<Schema>;
 
@@ -63,15 +67,19 @@ export type ReservedKey = keyof Locator | PageMember;
 export type Checked<S> = S & {
 	readonly [K in keyof S]: K extends ReservedKey
 		? never
-		: S[K] extends SectionDef<infer T> | SectionsDef<infer T>
+		: S[K] extends
+					| SectionDef<infer T>
+					| SectionsDef<infer T>
+					// oxlint-disable-next-line typescript/no-explicit-any -- see Entry
+					| ParamDef<any, infer T extends Schema>
 			? S[K] & { readonly schema: Checked<T> }
 			: S[K];
 };
 
 type Resolve<E> = E extends Finder
 	? Locator
-	: E extends ParamDef<infer A>
-		? (...args: A) => Locator
+	: E extends ParamDef<infer A, infer T>
+		? (...args: A) => T extends Schema ? Section<T> : Locator
 		: E extends SectionDef<infer T>
 			? Section<T>
 			: E extends SectionsDef<infer T>
@@ -95,7 +103,7 @@ export type Sections<S extends Schema> = Omit<
 		readonly nth: (index: number) => Section<S>;
 		readonly first: () => Section<S>;
 		readonly last: () => Section<S>;
-		readonly filter: (options?: Parameters<Locator["filter"]>[0]) => Sections<S>;
+		readonly filter: (options?: FilterOptions) => Sections<S>;
 		readonly all: () => Promise<Section<S>[]>;
 	};
 
@@ -125,6 +133,10 @@ type ExpectableKey<S extends Schema> = {
 }[keyof S] &
 	string;
 
+/** The page object type of a page definition: `PageObjectOf<typeof ProductsPage>`. */
+export type PageObjectOf<D extends PageDef<Schema>> =
+	D extends PageDef<infer S> ? PageObject<S> : never;
+
 export type PageOptions<S extends Schema> = {
 	/** Prefix for element descriptions in errors and traces. Defaults to the URL template. */
 	readonly name?: string;
@@ -143,9 +155,28 @@ export type PageDef<S extends Schema> = {
 /** Identity helper so a reusable schema keeps its literal type. */
 export const schema = <const S extends Schema>(s: S): S => s;
 
-export const param = <A extends unknown[]>(
-	find: (root: Scope, ...args: A) => Locator,
-): ParamDef<A> => ({ kind: "param", find });
+type Param = {
+	<A extends unknown[]>(find: (root: Scope, ...args: A) => Locator): ParamDef<A>;
+	<A extends unknown[], const S extends Schema>(
+		find: (root: Scope, ...args: A) => Locator,
+		s: Checked<S>,
+	): ParamDef<A, S>;
+};
+
+/**
+ * An element that takes arguments. With a schema, each call returns a section:
+ * `param((r, name: string) => r.getByRole("region", { name }), { title: "h2" })`.
+ */
+export const param: Param = (
+	find: (root: Scope, ...args: unknown[]) => Locator,
+	s?: Schema,
+	// The overloads above give callers the precise type; one implementation serves both.
+	// oxlint-disable-next-line typescript/no-explicit-any
+): ParamDef<any, any> => ({
+	kind: "param",
+	find,
+	schema: s,
+});
 
 export const section = <const S extends Schema>(scope: Finder, s: Checked<S>): SectionDef<S> => ({
 	kind: "section",
@@ -173,14 +204,30 @@ const label = (arg: unknown): string => {
 	}
 };
 
+type FilterOptions = Parameters<Locator["filter"]>[0];
+
+/** Filter options as code: `{ hasText: "Mug", has: ProductsPage.soldOut }`. */
+const filterLabel = (options: FilterOptions = {}): string => {
+	const parts = Object.entries(options)
+		.filter(([, v]) => v !== undefined)
+		// Locators print their describe() name (or selector); strings, RegExps and booleans as code.
+		.map(
+			([k, v]) => `${k}: ${typeof v === "object" && !(v instanceof RegExp) ? String(v) : label(v)}`,
+		);
+	return parts.length ? `{ ${parts.join(", ")} }` : "";
+};
+
 const resolve = (root: Scope, entry: Entry, path: string): unknown => {
 	if (typeof entry === "string" || typeof entry === "function") {
 		return find(root, entry).describe(path);
 	}
 	switch (entry.kind) {
 		case "param":
-			return (...args: unknown[]) =>
-				entry.find(root, ...args).describe(`${path}(${args.map(label).join(", ")})`);
+			return (...args: unknown[]) => {
+				const p = `${path}(${args.map(label).join(", ")})`;
+				const loc = entry.find(root, ...args).describe(p);
+				return entry.schema ? attach(loc, entry.schema, p) : loc;
+			};
 		case "section":
 			return attach(find(root, entry.scope).describe(path), entry.schema, path);
 		case "sections":
@@ -227,8 +274,8 @@ const collection = (all: Locator, s: Schema, path: string): unknown => {
 		nth: (i: number) => item(all.nth(i), `${path}[${i}]`),
 		first: () => item(all.first(), `${path}[0]`),
 		last: () => item(all.last(), `${path}[-1]`),
-		filter: (options?: Parameters<Locator["filter"]>[0]) =>
-			collection(all.filter(options), s, `${path}.filter`),
+		filter: (options?: FilterOptions) =>
+			collection(all.filter(options), s, `${path}.filter(${filterLabel(options)})`),
 		all: async () => (await all.all()).map((loc, i) => item(loc, `${path}[${i}]`)),
 	});
 };
@@ -303,7 +350,7 @@ const assertNoReserved = (s: Schema, probe: Locator, path: string): void => {
 		if (key === "load" || key === "isCurrent" || key === "then" || key in probe) {
 			throw new Error(`${path}.${key}: schema key shadows a Locator or page-object member`);
 		}
-		if (typeof entry === "object" && entry.kind !== "param") {
+		if (typeof entry === "object" && entry.schema) {
 			assertNoReserved(entry.schema, probe, `${path}.${key}`);
 		}
 	}

@@ -24,9 +24,10 @@ export const ProductsPage = definePage(
 		heading: (r) => r.getByRole("heading", { level: 1 }),
 		resultCount: ".result-count",
 		products: sections("article.product", ProductCard),
-		// An element that takes arguments
-		productNamed: param((r, name: string) =>
-			r.locator("article.product").filter({ hasText: name }),
+		// An element that takes arguments; with a schema, the result has child elements
+		productNamed: param(
+			(r, name: string) => r.locator("article.product").filter({ hasText: name }),
+			ProductCard,
 		),
 	},
 	{ name: "ProductsPage", expected: ["heading", "products"] },

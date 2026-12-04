@@ -47,6 +47,23 @@ const cases: Case[] = [
 				.describe("ProductsPage.products[1].price"),
 	},
 	{
+		name: 'param section: p.productNamed("Mug").price',
+		run: (page) => ProductsPage(page).productNamed("Mug").price,
+	},
+	{
+		name: 'hand-written: productNamed("Mug").price',
+		run: (page) =>
+			page
+				.locator("article.product")
+				.filter({ hasText: "Mug" })
+				.locator(".price")
+				.describe('ProductsPage.productNamed("Mug").price'),
+	},
+	{
+		name: "filter: p.products.filter({ hasText }).first().price",
+		run: (page) => ProductsPage(page).products.filter({ hasText: "Mug" }).first().price,
+	},
+	{
 		name: "reuse: 10 accesses on one page object",
 		run: (page) => {
 			const p = ProductsPage(page);

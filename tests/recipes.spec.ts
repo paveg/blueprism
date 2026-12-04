@@ -3,11 +3,20 @@ import { test as base, expect } from "@playwright/test";
 import { startFixtureServer } from "../fixtures/server.js";
 import { Header, ProductPage, ProductsPage } from "../examples/pages.js";
 import { definePage, param, schema, section, sections, type PageObject } from "../src/index.js";
+import type { PageObjectOf } from "../src/index.js";
 
-type Products = ReturnType<typeof ProductsPage>;
+type Products = PageObjectOf<typeof ProductsPage>;
+// The same type as ReturnType<typeof ProductsPage> and PageObject<typeof ProductsPage.schema>.
 const same: PageObject<typeof ProductsPage.schema> = null as unknown as Products;
-const same2: Products = null as unknown as PageObject<typeof ProductsPage.schema>;
-void [same, same2];
+const same2: Products = null as unknown as ReturnType<typeof ProductsPage>;
+const same3: ReturnType<typeof ProductsPage> = null as unknown as Products;
+void [same, same2, same3];
+
+// Typing helpers
+const searchFor = async (header: Products["header"], term: string) => {
+	await header.search.fill(term);
+	await header.submit.click();
+};
 
 const search = async (p: Products, term: string) => {
 	await p.header.search.fill(term);
@@ -31,6 +40,11 @@ const test = base.extend<{ products: Products }>({
 test("search", async ({ products }) => {
 	await products.header.search.fill("mug");
 	await expect(products.header.search).toHaveValue("mug");
+});
+
+test("typing helpers", async ({ products: p }) => {
+	await searchFor(p.header, "brass");
+	await expect(p.resultCount).toHaveText("1 items");
 });
 
 test("flows + fixture", async ({ products: p }) => {

@@ -98,8 +98,12 @@ export const ProductsPage = definePage(
 			price: ".price",
 			addToCart: (r) => r.getByRole("button", { name: "Add to cart" }),
 		}),
-		productNamed: param((r, name: string) =>
-			r.locator("article.product").filter({ hasText: name }),
+		// pick one by argument; with a schema, it has children: p.productNamed("Mug").price
+		productNamed: param(
+			(r, name: string) => r.locator("article.product").filter({ hasText: name }),
+			{
+				price: ".price",
+			},
 		),
 	},
 	{ name: "ProductsPage", expected: ["heading", "products"] },
@@ -136,14 +140,14 @@ That is the whole idea. The [guide](docs/guide.md) walks through each building b
 
 ## The building blocks
 
-| You write                           | You get                                                                                                      |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `".price"` or `(r) => r.getBy...()` | a `Locator` searched inside its parent                                                                       |
-| `section(scope, schema)`            | the scope `Locator`, with its children as properties                                                         |
-| `sections(scope, schema)`           | a `Locator` over every item; `nth` / `first` / `last` / `filter` / `all` give items that keep their children |
-| `param((r, ...args) => Locator)`    | a function: `p.productNamed("Mug")`                                                                          |
-| `schema({...})`                     | the same object, typed for reuse across pages                                                                |
-| `definePage(url, schema, options)`  | a definition; call it with a `Page` to get the page object (the `:root` Locator plus `load` and `isCurrent`) |
+| You write                                 | You get                                                                                                      |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `".price"` or `(r) => r.getBy...()`       | a `Locator` searched inside its parent                                                                       |
+| `section(scope, schema)`                  | the scope `Locator`, with its children as properties                                                         |
+| `sections(scope, schema)`                 | a `Locator` over every item; `nth` / `first` / `last` / `filter` / `all` give items that keep their children |
+| `param((r, ...args) => Locator, schema?)` | a function: `p.productNamed("Mug")`; with a schema, its result has children: `p.productNamed("Mug").price`   |
+| `schema({...})`                           | the same object, typed for reuse across pages                                                                |
+| `definePage(url, schema, options)`        | a definition; call it with a `Page` to get the page object (the `:root` Locator plus `load` and `isCurrent`) |
 
 Full signatures and types are in the [API reference](docs/api.md).
 

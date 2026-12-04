@@ -37,18 +37,32 @@ await addToCart(p, "Brass Bookmark");
 await expect(p.header.cartCount).toHaveText("1");
 ```
 
-## Typing a page object
+## Typing helpers
 
-`ReturnType<typeof SomePage>` is the page object type. `PageObject<typeof SomePage.schema>` is the
-same type, spelled from the schema.
+`PageObjectOf<typeof SomePage>` is the page object type. Index into it for a section or collection:
+
+```ts
+import type { PageObjectOf } from "blueprism";
+import { ProductsPage } from "./pages";
+
+type Products = PageObjectOf<typeof ProductsPage>;
+
+export const searchFor = async (header: Products["header"], term: string) => {
+	await header.search.fill(term);
+	await header.submit.click();
+};
+
+await searchFor(p.header, "brass");
+```
 
 ## Fixtures that hand out page objects
 
 ```ts
 import { test as base } from "@playwright/test";
+import type { PageObjectOf } from "blueprism";
 import { ProductPage, ProductsPage } from "./pages";
 
-export const test = base.extend<{ products: ReturnType<typeof ProductsPage> }>({
+export const test = base.extend<{ products: PageObjectOf<typeof ProductsPage> }>({
 	products: async ({ page }, use) => use(await ProductsPage(page).load()),
 });
 
