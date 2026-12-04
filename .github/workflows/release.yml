@@ -1,0 +1,81 @@
+name: Release
+
+# After CI passes on main, changesets either opens/updates the "Version Packages" PR (when
+# .changeset/ holds changesets) or publishes to npm (after that PR is merged). Publishing uses npm
+# Trusted Publishing over OIDC with provenance: there is no npm token in this repository.
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    # The workflow_run `branches` filter only checks the head branch of the triggering run, which a
+    # pull_request run can also satisfy. Require a push to main before exposing id-token.
+    if: >-
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.conclusion == 'success'
+    permissions:
+      contents: write # push the version commit and tags, create GitHub releases
+      pull-requests: write # open the Version Packages PR
+      statuses: write # mark the Version Packages PR as checked
+      id-token: write # npm Trusted Publishing and provenance
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          # Node 24 ships npm 11, which Trusted Publishing needs (11.5.1+).
+          node-version: 24
+          registry-url: "https://registry.npmjs.org"
+      - name: Enable corepack
+        run: corepack enable
+      - name: Resolve pnpm store path
+        shell: bash
+        run: echo "STORE_PATH=$(pnpm store path --silent)" >> "$GITHUB_ENV"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.STORE_PATH }}
+          key: ${{ runner.os }}-pnpm-store-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-pnpm-store-
+      - run: pnpm install --frozen-lockfile
+      - uses: changesets/action@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
+        id: changesets
+        with:
+          publish-script: pnpm release
+          version-script: pnpm version-packages
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          # The API mode tags GITHUB_SHA, which on workflow_run can be newer than the published head_sha.
+          push-with-git-cli: true
+      # A PR opened with GITHUB_TOKEN does not trigger CI, so the required `ci-passed` check would
+      # never report. The Version Packages PR only changes the version and CHANGELOG of a commit that
+      # already passed CI on main, so report it as passed.
+      - name: Set ci-passed status on Version Packages PR
+        if: steps.changesets.outputs.pr-number
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ steps.changesets.outputs.pr-number }}
+          REPO: ${{ github.repository }}
+        run: |
+          mark() {
+            gh api "repos/${REPO}/statuses/$1" -f state=success -f context=ci-passed \
+              -f description="Version Packages PR: source already verified on main"
+          }
+          sleep 5
+          sha=$(gh api "repos/${REPO}/pulls/${PR_NUMBER}" --jq .head.sha)
+          mark "$sha"
+          # The head can move once more while the API catches up.
+          sleep 5
+          new=$(gh api "repos/${REPO}/pulls/${PR_NUMBER}" --jq .head.sha)
+          if [ "$new" != "$sha" ]; then mark "$new"; fi

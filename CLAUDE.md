@@ -28,8 +28,12 @@ has a copy in tests/recipes.spec.ts; keep them in sync. Update docs/api.md for a
 - site/build.sh — assembles the Pages site (site/index.html, llms.txt, llms-full.txt from README + docs/) into _site/
 - pnpm mutation — Stryker mutation testing of src/index.ts with the Playwright suite (~3-4 min; CI breaks below 95%)
 - pnpm bench — micro-benchmark of DSL overhead vs hand-written Locators (bench/locators.ts)
+- pnpm check:package — after build: publint --strict, attw, ESM/CJS smoke test and tarball file list (tests/package/dist.check.mjs)
+- pnpm changeset — add a changeset for any user-visible change
 
 ## Workflow
 
 Feature branch, PR, squash merge. CI's `ci-passed` job is the required check.
+Releases: changesets + release.yml (npm Trusted Publishing with provenance, no token). Pre-1.0,
+breaking changes and features are minor, fixes are patch. See docs/releasing.md.
 Public artifacts (PRs, commits, issues) are written in English.

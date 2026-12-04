@@ -16,10 +16,11 @@
 	"author": "Ryota Ikezawa",
 	"repository": {
 		"type": "git",
-		"url": "https://github.com/paveg/blueprism"
+		"url": "git+https://github.com/paveg/blueprism.git"
 	},
 	"files": [
-		"dist"
+		"dist",
+		"llms.txt"
 	],
 	"type": "module",
 	"sideEffects": false,
@@ -38,6 +39,10 @@
 			}
 		}
 	},
+	"publishConfig": {
+		"access": "public",
+		"provenance": true
+	},
 	"scripts": {
 		"build": "tsdown",
 		"test": "playwright test --trace off",
@@ -48,9 +53,17 @@
 		"fixture": "tsx fixtures/server.ts",
 		"format": "oxfmt",
 		"bench": "tsx bench/locators.ts",
-		"mutation": "stryker run"
+		"mutation": "stryker run",
+		"check:package": "publint --strict && attw --pack . && node --test tests/package/dist.check.mjs",
+		"changeset": "changeset",
+		"prepublishOnly": "pnpm build",
+		"release": "changeset publish",
+		"version-packages": "changeset version && oxfmt CHANGELOG.md package.json"
 	},
 	"devDependencies": {
+		"@arethetypeswrong/cli": "^0.18.5",
+		"@changesets/changelog-github": "1.0.1",
+		"@changesets/cli": "3.0.3",
 		"@playwright/test": "1.65.2",
 		"@stryker-mutator/core": "10.1.1",
 		"@stryker-mutator/typescript-checker": "10.1.1",
@@ -58,6 +71,7 @@
 		"oxfmt": "0.81.0",
 		"oxlint": "1.96.0",
 		"playwright-core": "1.65.2",
+		"publint": "^0.3.25",
 		"tsdown": "0.23.8",
 		"tsx": "^4.23.15",
 		"typescript": "^6.0.3"

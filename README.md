@@ -5,6 +5,7 @@
 **Page objects for Playwright, declared as data.**<br>
 Describe a page once. Get plain Playwright `Locator`s back, named after where they live.
 
+[![npm](https://img.shields.io/npm/v/blueprism.svg)](https://www.npmjs.com/package/blueprism)
 [![CI](https://github.com/paveg/blueprism/actions/workflows/ci.yml/badge.svg)](https://github.com/paveg/blueprism/actions/workflows/ci.yml)
 [![Mutation](https://github.com/paveg/blueprism/actions/workflows/mutation.yml/badge.svg)](https://github.com/paveg/blueprism/actions/workflows/mutation.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
@@ -75,8 +76,6 @@ Playwright's own limits under Bun apply. Among others: there is no watch mode, `
 tsconfig JSX options have no effect, and error messages name the bare method (`click: Timeout`
 rather than `locator.click: Timeout`). See the
 [Playwright release notes](https://playwright.dev/docs/release-notes) for the full list.
-
-> blueprism is not on npm yet; the first release is being prepared.
 
 ## Quick start
 
