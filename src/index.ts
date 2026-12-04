@@ -236,8 +236,26 @@ const resolve = (root: Scope, entry: Entry, path: string): unknown => {
 };
 
 /**
- * Wrap a Locator so schema keys resolve to child elements (searched in `scope`, which defaults
- * to the Locator itself); everything else is the Locator.
+ * Per-wrapper state. It is also the Proxy handler: `get` is one shared function, so a wrapper
+ * costs one object, and its cache is created on the first read.
+ */
+type Wrapper = {
+	readonly get: (this: Wrapper, t: Locator, key: PropertyKey, self: unknown) => unknown;
+	readonly s: Schema;
+	readonly path: string;
+	/** Where children are searched: the wrapped Locator, or the Page for a page object. */
+	readonly scope: Scope;
+	/** For a collection: the Locator over all items, before describe(). */
+	readonly base: Locator;
+	/** Extra members (collection methods, load / isCurrent), built on first read. */
+	readonly members: Members;
+	cache: Map<PropertyKey, unknown> | undefined;
+};
+
+type Members = { readonly [key: string]: (w: Wrapper, self: unknown) => unknown };
+
+/**
+ * Wrap a Locator so schema keys resolve to child elements; everything else is the Locator.
  *
  * Locators are immutable, so each child and each bound Locator method is built once per wrapper
  * and reused: repeated access is a Map lookup, and `p.header === p.header`.
@@ -246,39 +264,59 @@ const attach = (
 	target: Locator,
 	s: Schema,
 	path: string,
-	extra: Record<string, unknown> = {},
+	members: Members = NO_MEMBERS,
 	scope: Scope = target,
-): unknown => {
-	const cache = new Map<PropertyKey, unknown>();
-	return new Proxy(target, {
-		get: (t, key) => {
-			if (cache.has(key)) return cache.get(key);
-			let value: unknown;
-			if (typeof key === "string" && Object.hasOwn(extra, key)) value = extra[key];
-			else if (typeof key === "string" && Object.hasOwn(s, key)) {
-				value = resolve(scope, s[key] as Entry, `${path}.${key}`);
-			} else {
-				value = Reflect.get(t, key, t);
-				if (typeof value !== "function") return value;
-				value = value.bind(t);
-			}
-			cache.set(key, value);
-			return value;
-		},
-	});
+	base: Locator = target,
+): unknown =>
+	new Proxy(target, { get: lookup, s, path, scope, base, members, cache: undefined } as Wrapper);
+
+const NO_MEMBERS: Members = {};
+
+// A `function` because the Proxy passes the handler (the Wrapper) as `this`.
+function lookup(this: Wrapper, t: Locator, key: PropertyKey, self: unknown): unknown {
+	const cache = (this.cache ??= new Map());
+	if (cache.has(key)) return cache.get(key);
+	let value: unknown;
+	if (typeof key === "string" && Object.hasOwn(this.members, key)) {
+		value = (this.members[key] as Members[string])(this, self);
+	} else if (typeof key === "string" && Object.hasOwn(this.s, key)) {
+		value = resolve(this.scope, this.s[key] as Entry, `${this.path}.${key}`);
+	} else {
+		value = Reflect.get(t, key, t);
+		if (typeof value !== "function") return value;
+		value = value.bind(t);
+	}
+	cache.set(key, value);
+	return value;
+}
+
+const item = (loc: Locator, s: Schema, path: string) => attach(loc.describe(path), s, path);
+
+const COLLECTION: Members = {
+	nth:
+		({ base, s, path }) =>
+		(i: number) =>
+			item(base.nth(i), s, `${path}[${i}]`),
+	first:
+		({ base, s, path }) =>
+		() =>
+			item(base.first(), s, `${path}[0]`),
+	last:
+		({ base, s, path }) =>
+		() =>
+			item(base.last(), s, `${path}[-1]`),
+	filter:
+		({ base, s, path }) =>
+		(options?: FilterOptions) =>
+			collection(base.filter(options), s, `${path}.filter(${filterLabel(options)})`),
+	all:
+		({ base, s, path }) =>
+		async () =>
+			(await base.all()).map((loc, i) => item(loc, s, `${path}[${i}]`)),
 };
 
-const collection = (all: Locator, s: Schema, path: string): unknown => {
-	const item = (loc: Locator, itemPath: string) => attach(loc.describe(itemPath), s, itemPath);
-	return attach(all.describe(path), s, path, {
-		nth: (i: number) => item(all.nth(i), `${path}[${i}]`),
-		first: () => item(all.first(), `${path}[0]`),
-		last: () => item(all.last(), `${path}[-1]`),
-		filter: (options?: FilterOptions) =>
-			collection(all.filter(options), s, `${path}.filter(${filterLabel(options)})`),
-		all: async () => (await all.all()).map((loc, i) => item(loc, `${path}[${i}]`)),
-	});
-};
+const collection = (all: Locator, s: Schema, path: string): unknown =>
+	attach(all.describe(path), s, path, COLLECTION, undefined, all);
 
 /** `:name` right after a `/` is a URL param; other colons (`/wiki/Special:Search`) are literal. */
 const PARAM = /(?<=\/):([A-Za-z_]\w*)/g;
@@ -375,34 +413,32 @@ export const definePage = <const S extends Schema>(
 		assertNoReserved(s, root, name);
 		check = () => {};
 	};
+	// Built once per definition; each page object reads its Page through the root Locator.
+	const members: Members = {
+		load:
+			(_, self) =>
+			async (
+				params?: Record<string, string | number>,
+				loadOptions: LoadOptions = {},
+			): Promise<PageObject<S>> => {
+				const po = self as PageObject<S>;
+				await po.page().goto(buildUrl(url, params, loadOptions.query));
+				for (const key of options.expected ?? []) {
+					try {
+						// first(): a collection matches many elements, and waitFor is strict
+						await (po[key] as Locator).first().waitFor({ timeout: loadOptions.timeout });
+					} catch (cause) {
+						throw new Error(`${name}.${key} did not become visible after load`, { cause });
+					}
+				}
+				return po;
+			},
+		isCurrent: (_, self) => () => pattern.test((self as Locator).page().url()),
+	};
 	const def = (pwPage: Page): PageObject<S> => {
 		const root = pwPage.locator(":root");
 		check(root);
-		const po = attach(
-			root.describe(name),
-			s,
-			name,
-			{
-				load: async (
-					params?: Record<string, string | number>,
-					loadOptions: LoadOptions = {},
-				): Promise<PageObject<S>> => {
-					await pwPage.goto(buildUrl(url, params, loadOptions.query));
-					for (const key of options.expected ?? []) {
-						try {
-							// first(): a collection matches many elements, and waitFor is strict
-							await (po[key] as Locator).first().waitFor({ timeout: loadOptions.timeout });
-						} catch (cause) {
-							throw new Error(`${name}.${key} did not become visible after load`, { cause });
-						}
-					}
-					return po;
-				},
-				isCurrent: () => pattern.test(pwPage.url()),
-			},
-			pwPage,
-		) as PageObject<S>;
-		return po;
+		return attach(root.describe(name), s, name, members, pwPage) as PageObject<S>;
 	};
 	return Object.assign(def, { url, schema: s as S, pattern });
 };

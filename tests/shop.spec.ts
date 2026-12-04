@@ -140,7 +140,12 @@ test("URL params, query and isCurrent", async ({ page }) => {
 
 test("load waits for expected elements", async ({ page }) => {
 	const Missing = definePage("/products", { ghost: ".does-not-exist" }, { expected: ["ghost"] });
-	await expect(Missing(page).load({}, { timeout: 300 })).rejects.toThrow(/\/products\.ghost/);
+	const error = await Missing(page)
+		.load({}, { timeout: 300 })
+		.catch((e: Error) => e);
+	expect(String(error)).toMatch(/\/products\.ghost did not become visible after load/);
+	// The Playwright timeout stays attached for traces and debuggers.
+	expect(String((error as Error).cause)).toContain("Timeout 300ms exceeded");
 	const p = await ProductsPage(page).load();
 	await expect(p.products.first()).toBeVisible();
 });
